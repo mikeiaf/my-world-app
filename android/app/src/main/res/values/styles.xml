@@ -1,0 +1,6 @@
+<resources>
+  <style name="Full" parent="android:Theme.Material.Light.NoActionBar.Fullscreen">
+    <item name="android:windowBackground">#4cc3f5</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+  </style>
+</resources>
