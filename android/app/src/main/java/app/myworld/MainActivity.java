@@ -32,6 +32,8 @@ public class MainActivity extends Activity {
   private WebView web;
   private TextToSpeech tts;
   private boolean ttsReady = false;
+  private float pitch = 0.85f;
+  private String voiceName = null;
   private SpeechRecognizer rec;
   private WebViewAssetLoader loader;
 
@@ -53,14 +55,15 @@ public class MainActivity extends Activity {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         Uri u = r.getUrl();
         if ("appassets.androidplatform.net".equals(u.getHost())) return false;
-        try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) {}
-        return true;
+        return true; // never leave the app (no links out to YouTube or other sites)
       }
     });
     web.addJavascriptInterface(new Bridge(), "Native");
     tts = new TextToSpeech(this, st -> {
       if (st == TextToSpeech.SUCCESS) {
         tts.setLanguage(new Locale("he", "IL"));
+        tts.setPitch(pitch);
+        if (voiceName != null) applyVoice();
         ttsReady = true;
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
           @Override public void onStart(String id) {}
@@ -89,6 +92,10 @@ public class MainActivity extends Activity {
   @Override public void onBackPressed() { js("window.__nativeBack&&window.__nativeBack()"); }
   @Override protected void onPause() { super.onPause(); if (tts != null) tts.stop(); }
   @Override protected void onDestroy() { if (tts != null) tts.shutdown(); if (rec != null) rec.destroy(); super.onDestroy(); }
+
+  private void applyVoice() {
+    try { for (android.speech.tts.Voice v : tts.getVoices()) if (v.getName().equals(voiceName)) { tts.setVoice(v); break; } } catch (Exception e) {}
+  }
 
   private void js(String code) { runOnUiThread(() -> web.evaluateJavascript(code, null)); }
 
@@ -133,6 +140,13 @@ public class MainActivity extends Activity {
       tts.setSpeechRate(rate);
       tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id);
     }
+    @JavascriptInterface public String voices() {
+      JSONArray a = new JSONArray();
+      try { if (ttsReady) for (android.speech.tts.Voice v : tts.getVoices()) { String l = v.getLocale().getLanguage(); if (("he".equals(l) || "iw".equals(l))) a.put(v.getName()); } } catch (Exception e) {}
+      return a.toString();
+    }
+    @JavascriptInterface public void setVoice(String name) { voiceName = name; if (ttsReady) applyVoice(); }
+    @JavascriptInterface public void setPitch(float p) { pitch = p; if (ttsReady) tts.setPitch(p); }
     @JavascriptInterface public void stopSpeak() { if (tts != null) tts.stop(); }
     @JavascriptInterface public boolean micAvailable() { return SpeechRecognizer.isRecognitionAvailable(MainActivity.this); }
     @JavascriptInterface public void listen() {
