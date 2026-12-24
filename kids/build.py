@@ -38,6 +38,6 @@ i=h.rindex("</body>");net=subprocess.run(["node_modules/.bin/esbuild",str(src/"s
 h=h[:i]+"<script>window.MATH_HTML="+frame+";</script>\n<script>\n"+(src/'shell.js').read_text('utf8')+"</script>\n<script>\n"+net+"</script>\n"+h[i:]
 if len(sys.argv)<=4:
     # the computer version: the same page, acting like a tablet
-    p=h.replace('<head>','<head>\n<script>\n'+(src/'pc.js').read_text('utf8')+'</script>',1).replace('טאבלט או מחשב','@@').replace('טאבלט','מחשב').replace('@@','טאבלט או מחשב')
+    p=h.replace('<head>','<head>\n<script>\n'+(src/'pc.js').read_text('utf8')+'</script>',1).replace('טאבלט או מחשב','@@').replace('טאבלט','מכשיר').replace('@@','טאבלט או מחשב')
     (out.parent/'play').mkdir(parents=True,exist_ok=True);(out.parent/'play/index.html').write_text(p,'utf8')
 out.parent.mkdir(parents=True,exist_ok=True);out.write_text(h,'utf8');print('built',out,len(h)//1024,'KB')

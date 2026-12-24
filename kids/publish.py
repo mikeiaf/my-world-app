@@ -20,5 +20,5 @@ with tempfile.NamedTemporaryFile(dir='/dev/shm') as t:
 (out/'update.json').write_text(json.dumps({'build':int(build),'sha256':sha,'sig':base64.b64encode(sig).decode()}))
 for f in('src/sw.js','src/manifest.json','icon/icon-192.png','icon/icon-512.png'):shutil.copy(here/f,out/pathlib.Path(f).name)
 play=out.parent/'play';play.mkdir(exist_ok=True);shutil.copy(here/'site/play/index.html',play)
-for a,b in(('src/sw-play.js','sw.js'),('src/manifest-play.json','manifest.json'),('icon/icon-192.png','icon-192.png'),('icon/icon-512.png','icon-512.png')):shutil.copy(here/a,play/b)
+for a,b in(('src/sw-play.js','sw.js'),('src/manifest-play.json','manifest.json'),('src/manifest-play-tablet.json','manifest-tablet.json'),('icon/icon-192.png','icon-192.png'),('icon/icon-512.png','icon-512.png')):shutil.copy(here/a,play/b)
 print('build',build,len(html)//1024,'KB')
