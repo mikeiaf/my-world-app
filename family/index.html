@@ -298,7 +298,8 @@ body.k-shell>header,body.k-shell>main{display:none}
 // Names shown when no private/family.js is present (the public copy and the parent's phone before it connects)
 window.KIDS=window.KIDS||{boy:{name:'יֶלֶד',plain:'ילד'},girl:{name:'יַלְדָּה',plain:'ילדה'}};
 // Web config of the family's own Firebase project. Not a secret: access is decided by firestore.rules.
-window.FIREBASE=window.FIREBASE||null;
+// Tests set window.FIREBASE first (null = no sync, or the emulators).
+if(window.FIREBASE===undefined)window.FIREBASE={apiKey:'AIzaSyBq-Z8_IeI2-YUySYEMBoDxug0msta3Lnk',authDomain:'my-world-family.firebaseapp.com',projectId:'my-world-family',messagingSenderId:'423809655067',appId:'1:423809655067:web:e0fdc996ba3748c49573be'};
 </script>
 </head>
 <body>
