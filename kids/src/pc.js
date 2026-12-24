@@ -1,7 +1,15 @@
-/* Computer version (the "play" page). It behaves like a tablet. The parent page may be open in the same browser,
+/* The "play" page: the children's app in a browser, on a computer or on a tablet where the app is not installed.
+   It behaves like the installed app. The parent page may be open in the same browser,
    so this page keeps its own copy of the data under a prefix. Photos and recordings are loaded once from a file the
    parent has; they stay in this browser and sw-play.js answers for private/ from there. */
 window.KIDS_PC=true;
+window.KIDS_TAB=/Android/i.test(navigator.userAgent);
+if(KIDS_TAB)document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelector('link[rel=manifest]').href='manifest-tablet.json';
+  // a browser gives full screen only after a touch; parents' screens stay as they are
+  document.addEventListener('click',e=>{const on=id=>document.getElementById(id).classList.contains('on');
+    if(document.fullscreenElement||matchMedia('(display-mode: fullscreen)').matches||on('kPar')||on('gate')||!e.isTrusted||e.target.closest('.k-par,[data-a=gate]'))return;
+    const r=document.documentElement.requestFullscreen({navigationUI:'hide'});r&&r.catch&&r.catch(()=>{});});});
 (()=>{const real=window.localStorage,own=k=>typeof k==='string'&&/^(kids-|em_state$|et_state$|fam-)/.test(k)?'pc:'+k:k;
 const over={getItem:k=>real.getItem(own(k)),setItem:(k,v)=>real.setItem(own(k),v),removeItem:k=>real.removeItem(own(k))};
 const box=new Proxy(real,{get:(t,k)=>{if(Object.prototype.hasOwnProperty.call(over,k))return over[k];const v=t[own(k)];return typeof v==='function'?v.bind(t):v;},set:(t,k,v)=>{t[own(k)]=v;return true;},deleteProperty:(t,k)=>delete t[own(k)]});
