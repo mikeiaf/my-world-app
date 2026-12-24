@@ -2,7 +2,7 @@
    this file only mirrors that storage to Firestore and back. For each key the newest change wins. */
 import {initializeApp} from 'firebase/app';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,connectAuthEmulator,onAuthStateChanged,signInAnonymously,signInWithPopup,signInWithCredential,signOut,GoogleAuthProvider} from 'firebase/auth';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,doc,collection,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,Timestamp} from 'firebase/firestore';
+import {initializeFirestore,memoryLocalCache,connectFirestoreEmulator,doc,collection,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,Timestamp} from 'firebase/firestore';
 
 const cfg=window.FIREBASE;
 if(cfg){
@@ -12,7 +12,8 @@ const role=window.Native||window.KIDS_PC||/[?&]tablet\b/.test(location.search)?'
 const app=window.KIDS_PC?initializeApp(cfg,'play'):initializeApp(cfg);
 // Tablets never use the Google window, so they skip the code that opens it
 const auth=role==='tablet'?initializeAuth(app,{persistence:[indexedDBLocalPersistence,browserLocalPersistence]}):getAuth(app);
-const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+// The pages already keep everything in localStorage. Firestore's shared disk cache let a sleeping tab block every write from the other tabs.
+const db=initializeFirestore(app,{localCache:memoryLocalCache()});
 if(cfg.emulator){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8085);}
 const get=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
 const put=(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){return false;}};
@@ -20,6 +21,8 @@ let meta={};try{meta=JSON.parse(get(META))||{};}catch(e){}
 const saveMeta=()=>put(META,JSON.stringify(meta));
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return s.length+':'+h;};
 
+// Without a connection Firestore waits forever, so anything a person is waiting for gives up with an error
+const soon=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Object.assign(new Error('timeout'),{code:'timeout'})),15000))]);
 const net=window.__net={role,ready:false,user:null,fid:null,devices:[],error:'',synced:false};
 const tell=()=>window.__netChanged&&window.__netChanged();
 const remote={},pushing={};let last={},stops=[];
@@ -73,13 +76,13 @@ onAuthStateChanged(auth,u=>{net.ready=true;net.user=u?{email:u.email||''}:null;
 net.signIn=()=>cfg.emulator?signInWithCredential(auth,GoogleAuthProvider.credential(JSON.stringify({sub:cfg.testEmail,email:cfg.testEmail,email_verified:true}))):signInWithPopup(auth,new GoogleAuthProvider());
 net.signOut=async()=>{stop();await signOut(auth);Object.values(KEYS).concat(META,FID).forEach(k=>localStorage.removeItem(k));location.reload();};
 net.newCode=async()=>{const n=crypto.getRandomValues(new Uint32Array(2)),code=String(n[0]%10000).padStart(4,'0')+String(n[1]%10000).padStart(4,'0');
-  await setDoc(doc(db,'pairs',code),{f:net.fid,until:Timestamp.fromMillis(Date.now()+15*60000)});return code;};
-net.pair=async code=>{if(!auth.currentUser)await signInAnonymously(auth);
-  const p=await getDoc(doc(db,'pairs',code));if(!p.exists()||p.data().until.toMillis()<Date.now())throw new Error('code');
+  await soon(setDoc(doc(db,'pairs',code),{f:net.fid,until:Timestamp.fromMillis(Date.now()+15*60000)}));return code;};
+net.pair=async code=>{if(!auth.currentUser)await soon(signInAnonymously(auth));
+  const p=await soon(getDoc(doc(db,'pairs',code)));if(!p.exists()||p.data().until.toMillis()<Date.now())throw new Error('code');
   const fid=p.data().f;
-  await setDoc(doc(db,'families',fid,'devices',auth.currentUser.uid),{code,name:(window.KIDS_PC&&!window.KIDS_TAB?'מחשב ':'טאבלט ')+code.slice(-2),open:'pick',seen:Timestamp.now()});
+  await soon(setDoc(doc(db,'families',fid,'devices',auth.currentUser.uid),{code,name:(window.KIDS_PC&&!window.KIDS_TAB?'מחשב ':'טאבלט ')+code.slice(-2),open:'pick',seen:Timestamp.now()}));
   if(window.KIDS_PRIVATE)put(KEYS.names,JSON.stringify(Object.fromEntries(Object.entries(window.KIDS).map(([k,x])=>[k,{name:x.name,plain:x.plain}]))));
   meta={};saveMeta();put(FID,fid);net.fid=fid;follow();};
-net.setDevice=(id,x)=>updateDoc(doc(db,'families',net.fid,'devices',id),x);
-net.removeDevice=id=>deleteDoc(doc(db,'families',net.fid,'devices',id));
+net.setDevice=(id,x)=>soon(updateDoc(doc(db,'families',net.fid,'devices',id),x));
+net.removeDevice=id=>soon(deleteDoc(doc(db,'families',net.fid,'devices',id)));
 }
