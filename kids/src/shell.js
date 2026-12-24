@@ -93,6 +93,7 @@ $('kGirl').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.data
 
 /* ---------- the times tables engine runs in a frame, with the tablet's voice lent to it ---------- */
 let frame=null;
+window.KIDS_NAMES=[K.girl.name,K.girl.plain,K.boy.name,K.boy.plain];
 window.__say=(t,done)=>{A.speak(t.replace(/[{}]/g,'')).then(done,done);};window.__hush=()=>A.stopSpeak();
 window.__frameBusy=()=>!!(frame&&frame.contentWindow&&frame.contentWindow.__busy&&frame.contentWindow.__busy());
 function openFrame(kid,v){closeFrame();A.stopSpeak();frame=document.createElement('iframe');frame.title=kid==='girl'?'לוח הכפל':'חיבור וחיסור';

@@ -500,7 +500,7 @@ function toast(msg){
 /* turn the on-screen text into words a Hebrew voice reads well */
 function speechOf(el){
   const c = el.cloneNode(true);
-  c.querySelectorAll('.spk, button, .dots').forEach(b => b.remove());
+  c.querySelectorAll('.spk, button, .dots, .hush').forEach(b => b.remove());
   c.querySelectorAll('p, b, strong, div, small, span.e').forEach(n => n.append(' '));
   return c.textContent
     .replace(/=\s*\?/g, ' שווה כמה? ')
@@ -629,7 +629,7 @@ function trickLines(k, n){
     case 3: return [`כשכופלים ב-3, כופלים ב-2 ומוסיפים את המספר עוד פעם אחת.`, `${m(`${n} × 2 = ${2 * n}`)}, ואז ${m(`${2 * n} + ${n} = ${p}`)}.`];
     case 6: return [`כשכופלים ב-6, כופלים ב-5 ומוסיפים את המספר עוד פעם אחת.`, `${m(`${n} × 5 = ${5 * n}`)}, ואז ${m(`${5 * n} + ${n} = ${p}`)}.`];
     case 8: return [`כשכופלים ב-8, מכפילים את המספר שלוש פעמים ברצף.`, `${m(`${n} × 2 = ${2 * n}`)}, ${m(`${2 * n} × 2 = ${4 * n}`)}, ${m(`${4 * n} × 2 = ${p}`)}.`];
-    case 7: return [`כשכופלים ב-7, מפרקים את 7 ל-5 ועוד 2.`, `${m(`${n} × 5 = ${5 * n}`)} ו-${m(`${n} × 2 = ${2 * n}`)}, ויחד ${m(`${5 * n} + ${2 * n} = ${p}`)}.`];
+    case 7: return [`כשכופלים ב-7, מפרקים את 7 ל-5 ועוד 2.`, `${m(`${n} × 5 = ${5 * n}`)}, ואז ${m(`${n} × 2 = ${2 * n}`)}, ויחד ${m(`${5 * n} + ${2 * n} = ${p}`)}.`];
   }
   return [];
 }
@@ -640,7 +640,7 @@ function strategy(a, b){
 }
 function productNote(q, v){
   const {a, b, p} = q, L = [`ענית ${v}, אבל ${m(`${a} × ${b} = ${p}`)}.`];
-  const near = [[a, b - 1], [a, b + 1], [a - 1, b], [a + 1, b]].find(([x, y]) => x > 0 && y > 0 && x * y === v);
+  const near = [[a, b - 1], [a, b + 1], [a - 1, b], [a + 1, b]].find(([x, y]) => x > 0 && y > 0 && x <= 10 && y <= 10 && x * y === v);
   if(v === a + b && v !== p) L.push(`נראה שחיברת את המספרים: ${m(`${a} + ${b} = ${v}`)}. בכפל מחברים את ${b} בדיוק ${a} פעמים.`);
   else if(near) L.push(`${v} היא התשובה של ${m(`${near[0]} × ${near[1]}`)}. ${v < p ? 'חסרה לך קפיצה אחת' : 'קפצת קפיצה אחת יותר מדי'}, וההפרש הוא ${Math.abs(p - v)}.`);
   else if(Math.abs(p - v) <= 3) L.push(`היית קרובה מאוד! ההפרש הוא רק ${Math.abs(p - v)}.`);
@@ -794,7 +794,7 @@ $$('#tabs button').forEach(b => b.onclick = () => showView(b.dataset.tab));
 const dueFacts = () => S.learned.filter(k => S.leit[k] && S.leit[k].due <= DAY());
 function petMessage(){
   const st = streakNow(), due = dueFacts().length, tc = todayCorrect();
-  if(!S.learned.length) return `שלום ${KID}! אני ${petName()}. בואי נצא למסע הראשון שלנו!`;
+  if(!S.learned.length) return `שלום ${KID}! <span class="hush">אני ${petName()}.</span> בואי נצא למסע הראשון שלנו!`;
   if(tc >= GOAL) return `עשית את היעד של היום! אני כל כך גאה בך, ${KID}!`;
   if(due) return `יש לנו חזרה קצרה היום. זה הסוד לזכור הכול לתמיד!`;
   if(st >= 2) return `${st} ימים ברצף! בואי לא נשבור את הרצף!`;

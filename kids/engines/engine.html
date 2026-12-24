@@ -480,7 +480,7 @@ const expr=(a,op,b)=>'<div class="expr">'+a+' '+op+' '+b+' = <span class="q">?</
 function mNum(key,show,say,ans,expl,choices){return choices?{type:'choice',key,say,ask:'',show,opts:numOpts(ans,choices),ans,expl,explSay:expl}:{type:'num',key,say,show,ans,expl};}
 const M={
  m1:lvl=>{/* hidden amount: some went into the goal / hid behind the box */const N=RI([4,6,9][lvl],[6,10,15][lvl]);const k=RI(1,N-1);const gone=N-k;const goal=Math.random()<.5;const e=goal?'⚽':R(['🐰','🐱','🐶','🐥']);
-   const say=goal?pick([`הָיוּ ${N} כַּדּוּרִים. חֵלֶק נִכְנְסוּ לַשַּׁעַר, וְנִשְׁאֲרוּ ${k}. כַּמָּה נִכְנְסוּ לַשַּׁעַר?`,`${N} כַּדּוּרִים. אֲנִי רוֹאֶה רַק ${k}. כַּמָּה בַּשַּׁעַר?`]):pick([`הָיוּ ${N} חַיּוֹת. חֵלֶק הִתְחַבְּאוּ מֵאֲחוֹרֵי הַקֻּפְסָה. כַּמָּה הִתְחַבְּאוּ?`,`${N} חַיּוֹת מְשַׂחֲקוֹת מַחֲבוֹאִים. רוֹאִים ${k}. כַּמָּה מִתְחַבְּאוֹת?`]);
+   const say=goal?pick([`הָיוּ ${N} כַּדּוּרִים. חֵלֶק נִכְנְסוּ לַשַּׁעַר. כַּמָּה נִכְנְסוּ לַשַּׁעַר?`,`הָיוּ ${N} כַּדּוּרִים. חֵלֶק נִכְנְסוּ לַשַּׁעַר, וְנִשְׁאֲרוּ ${k}. כַּמָּה נִכְנְסוּ לַשַּׁעַר?`,`${N} כַּדּוּרִים. אֲנִי רוֹאֶה רַק ${k}. כַּמָּה בַּשַּׁעַר?`]):pick([`הָיוּ ${N} חַיּוֹת. חֵלֶק הִתְחַבְּאוּ מֵאֲחוֹרֵי הַקֻּפְסָה. כַּמָּה הִתְחַבְּאוּ?`,`${N} חַיּוֹת מְשַׂחֲקוֹת מַחֲבוֹאִים. רוֹאִים ${k}. כַּמָּה מִתְחַבְּאוֹת?`]);
    const sh=`<div class="ask nk" style="justify-content:center">הָיוּ <b>${N}</b>. ${goal?'כַּמָּה נִכְנְסוּ לַשַּׁעַר?':'כַּמָּה מִתְחַבְּאִים?'}</div><div class="row" style="direction:ltr;gap:20px;justify-content:center;align-items:center"><div class="hidebox">${goal?'🥅':'📦'}<b>?</b></div>${objs(k,e)}</div>`;
    return mNum('m1h:'+N+'-'+k+goal,sh,say,gone,`${k} + ${gone} = ${N}`,lvl<2?3:4);},
  m2:lvl=>{const t=Math.random();
@@ -489,12 +489,12 @@ const M={
      return {type:'choice',key:'m2p:'+pat.join('')+len,say:pick(['מָה בָּא אַחֲרֵי זֶה?','תִּמְצָא אֶת הַחֻקִּיּוּת. מָה הַבָּא בַּתּוֹר?','אֵיזֶה מַגִּיעַ עַכְשָׁו?']),ask:'מָה בָּא <b>אַחֲרֵי</b>?',show:'<div class="objs" style="direction:ltr;gap:6px">'+seq.map(x=>'<span>'+x+'</span>').join('')+'<span class="q" style="color:#e03131">?</span></div>',opts:shuf(uniq).map(x=>({h:'<span style="font-size:54px">'+x+'</span>',v:x})),ans,expl:seq.join(' ')+' '+ans,explSay:'הַחֻקִּיּוּת חוֹזֶרֶת'};}
    const e1=R(OBJ);let e2=R(OBJ);while(e2===e1)e2=R(OBJ);const mx=[6,9,12][lvl];let a=RI(2,mx),b=RI(1,mx);while(b===a)b=RI(1,mx);
    if(t<.75||lvl===0){/* compare: how many more */const big=Math.max(a,b),sm=Math.min(a,b);return mNum('m2c:'+a+','+b,`<div class="ask nk" style="justify-content:center">בְּכַמָּה יֵשׁ <b>יוֹתֵר</b>?</div><div class="cmp">${objs(a,e1)}${objs(b,e2)}</div>`,pick([`בַּשּׁוּרָה הָרִאשׁוֹנָה ${a}, וּבַשְּׁנִיָּה ${b}. בְּכַמָּה יֵשׁ יוֹתֵר?`,`אֵיפֹה יֵשׁ יוֹתֵר, וּבְכַמָּה?`]),big-sm,`${big} − ${sm} = ${big-sm}`,lvl<2?3:0);}
-   /* make teams equal: give from bigger to smaller */let d=RI(1,3);let sm=RI(1,mx-2*d);let big=sm+2*d;return mNum('m2e:'+big+','+sm,`<div class="ask nk" style="justify-content:center">כַּמָּה שַׂחְקָנִים צָרִיךְ <b>לְהַעֲבִיר</b> כְּדֵי שֶׁיִּהְיֶה שָׁוֶה?</div><div class="cmp">${objs(big,'🔵')}${objs(sm,'🔴')}</div>`,`בַּקְּבוּצָה הַכְּחֻלָּה ${big} שַׂחְקָנִים, וּבָאֲדֻמָּה ${sm}. כַּמָּה צָרִיךְ לְהַעֲבִיר כְּדֵי שֶׁהַקְּבוּצוֹת יִהְיוּ שָׁווֹת?`,d,`${big} − ${d} = ${sm} + ${d} = ${sm+d}`,3);},
+   /* make teams equal: give from bigger to smaller */let d=RI(1,3);let sm=RI(1,mx-2*d);let big=sm+2*d;return mNum('m2e:'+big+','+sm,`<div class="ask nk" style="justify-content:center">כַּמָּה שַׂחְקָנִים צָרִיךְ <b>לְהַעֲבִיר</b> כְּדֵי שֶׁיִּהְיֶה שָׁוֶה?</div><div class="cmp">${objs(big,'🔵')}${objs(sm,'🔴')}</div>`,'כַּמָּה שַׂחְקָנִים צָרִיךְ לְהַעֲבִיר, כְּדֵי שֶׁהַקְּבוּצוֹת יִהְיוּ שָׁווֹת?',d,`${big} − ${d} = ${sm} + ${d} = ${sm+d}`,3);},
  m3:lvl=>{const mx=[5,10,10][lvl];const a=RI(1,mx-1),b=RI(1,mx-a),e=R(OBJ);const sh=(lvl<2?'<div class="row" style="direction:ltr">'+objs(a,e)+'<span class="expr">+</span>'+objs(b,e)+'</div>':'')+expr(a,'+',b);return mNum('m3:'+a+'+'+b,sh,a+' וְעוֹד '+b,a+b,a+' וְעוֹד '+b+' זֶה '+(a+b),lvl===0?3:0);},
  m4:lvl=>{const mx=[5,10,10][lvl];const a=RI(2,mx),b=RI(1,a-1),e=R(OBJ);const sh=(lvl<2?objs(a,e,b):'')+expr(a,'−',b);return mNum('m4:'+a+'-'+b,sh,a+' פָּחוֹת '+b,a-b,a+' פָּחוֹת '+b+' זֶה '+(a-b),lvl===0?3:0);},
- m5:lvl=>{const mx=[10,20,100][lvl];let a=RI(0,mx),b=RI(0,mx);while(b===a)b=RI(0,mx);const big=Math.random()<.6;const ans=big?Math.max(a,b):Math.min(a,b);return {type:'choice',key:'m5:'+a+','+b+big,say:big?'אֵיזֶה מִסְפָּר גָּדוֹל יוֹתֵר?':'אֵיזֶה מִסְפָּר קָטָן יוֹתֵר?',ask:big?'אֵיזֶה מִסְפָּר <b>גָּדוֹל</b> יוֹתֵר? 🐘':'אֵיזֶה מִסְפָּר <b>קָטָן</b> יוֹתֵר? 🐭',show:'',opts:[a,b].map(v=>({h:String(v),v,cls:'txt'})),ans,expl:Math.max(a,b)+' > '+Math.min(a,b),explSay:Math.max(a,b)+' גָּדוֹל מִ'+Math.min(a,b)};},
+ m5:lvl=>{const mx=[10,20,100][lvl];let a=RI(0,mx),b=RI(0,mx);while(b===a)b=RI(0,mx);const big=Math.random()<.6;const ans=big?Math.max(a,b):Math.min(a,b);return {type:'choice',key:'m5:'+a+','+b+big,say:big?'אֵיזֶה מִסְפָּר גָּדוֹל יוֹתֵר?':'אֵיזֶה מִסְפָּר קָטָן יוֹתֵר?',ask:big?'אֵיזֶה מִסְפָּר <b>גָּדוֹל</b> יוֹתֵר? 🐘':'אֵיזֶה מִסְפָּר <b>קָטָן</b> יוֹתֵר? 🐭',show:'',opts:[a,b].map(v=>({h:String(v),v,cls:'txt'})),ans,expl:Math.max(a,b)+' > '+Math.min(a,b),explSay:Math.max(a,b)+' גָּדוֹל יוֹתֵר'};},
  m6:lvl=>{let a,b,op;if(lvl===0){a=RI(11,15);b=RI(1,19-a);op=Math.random()<.5?'+':'-';if(op==='-'){b=RI(1,a-10);}}else if(lvl===1){a=RI(5,9);b=RI(10-a+1,9);op='+';}else{a=RI(11,18);b=RI(a-9,9);op='-';}
-   const ans=op==='+'?a+b:a-b;let ex;if(op==='+'&&lvl===1){const f=10-a;ex=a+' + '+f+' = 10, וְעוֹד '+(b-f)+' = '+ans;}else if(op==='-'&&lvl===2){const f=a-10;ex=a+' − '+f+' = 10, וְעוֹד − '+(b-f)+' = '+ans;}else ex=a+(op==='+'?' + ':' − ')+b+' = '+ans;
+   const ans=op==='+'?a+b:a-b;let ex;if(op==='+'&&lvl===1){const f=10-a;ex=a+' + '+f+' = 10, וְעוֹד '+(b-f)+' = '+ans;}else if(op==='-'&&lvl===2){const f=a-10;ex=a+' − '+f+' = 10, 10 − '+(b-f)+' = '+ans;}else ex=a+(op==='+'?' + ':' − ')+b+' = '+ans;
    return {type:'num',key:'m6:'+a+op+b,say:a+(op==='+'?' וְעוֹד ':' פָּחוֹת ')+b,show:(op==='+'&&lvl<2&&a+b<=20?tframes(a,b):'')+expr(a,op==='+'?'+':'−',b),ans,expl:ex};},
  m7:lvl=>{const n=RI(11,99);if(lvl<2)return mNum('m7:'+n,rods(n),'',n,Math.floor(n/10)+' עֲשָׂרוֹת וְ-'+(n%10)+' אַחָדוֹת = '+n,lvl===0?3:0);
    const t=Math.random()<.5;const ans=t?Math.floor(n/10):n%10;return {type:'num',key:'m7q:'+n+t,say:'כַּמָּה '+(t?'עֲשָׂרוֹת':'אַחָדוֹת')+' יֵשׁ בַּמִּסְפָּר '+n+'?',show:'<div class="ask nk" style="justify-content:center">כַּמָּה <b>'+(t?'עֲשָׂרוֹת':'אַחָדוֹת')+'</b> יֵשׁ בַּמִּסְפָּר</div><div class="expr">'+n+'</div>',ans,expl:n+' = '+Math.floor(n/10)+' עֲשָׂרוֹת וְ-'+(n%10)+' אַחָדוֹת'};},
@@ -503,24 +503,24 @@ const M={
    else if(lvl===1){a=RI(2,9)*10+RI(0,9);b=op==='+'?RI(1,9-a%10||1):RI(1,a%10||1);if(op==='+'&&a%10+b>9){b=9-a%10;if(b<1){op='-';b=1;}}}
    else{a=RI(2,8)*10+RI(1,9);b=RI(1,Math.floor(a/10)-1)*10+RI(1,9);if(op==='+'){if(a+b>99)b=RI(1,9);} else if(b>a)b=RI(1,a%10);}
    if(op==='-'&&b>a){const t=a;a=b;b=t;}
-   const ans=op==='+'?a+b:a-b;return {type:'num',key:'m8:'+a+op+b,say:a+(op==='+'?' וְעוֹד ':' פָּחוֹת ')+b,show:expr(a,op==='+'?'+':'−',b),ans,expl:'עֲשָׂרוֹת עִם עֲשָׂרוֹת, אַחָדוֹת עִם אַחָדוֹת: '+a+(op==='+'?' + ':' − ')+b+' = '+ans};},
+   const ans=op==='+'?a+b:a-b;return {type:'num',key:'m8:'+a+op+b,say:a+(op==='+'?' וְעוֹד ':' פָּחוֹת ')+b,show:expr(a,op==='+'?'+':'−',b),ans,expl:'עֲשָׂרוֹת עִם עֲשָׂרוֹת, אַחָדוֹת עִם אַחָדוֹת: '+a+(op==='+'?' + ':' − ')+b+' = '+ans,explSay:a+(op==='+'?' + ':' − ')+b+' = '+ans};},
  m9:lvl=>{const things=[['סֻכָּרִיּוֹת','🍬'],['מַדְבֵּקוֹת','⭐'],['עוּגִיּוֹת','🍪'],['בֵּיצִים','🥚'],['תְּמוּנוֹת','🖼️']];const [th,e]=R(things);const mx=[10,20,60][lvl];
    const add=Math.random()<.5;let a,b;if(lvl===2){a=RI(2,6)*10;b=add?RI(1,3)*10:RI(1,a/10-1)*10;}else{a=RI(2,mx-2);b=add?RI(1,mx-a):RI(1,a-1);}
    const t=add?'לְ{N} יֵשׁ '+a+' '+th+'. אַבָּא נָתַן לוֹ עוֹד '+b+' '+th+'. כַּמָּה '+th+' יֵשׁ לוֹ עַכְשָׁו?':'לְ{N} יֵשׁ '+a+' '+th+'. הוּא נָתַן '+b+' לְחָבֵר. כַּמָּה '+th+' נִשְׁאֲרוּ לוֹ?';
-   const ans=add?a+b:a-b;return {type:'num',key:'m9:'+a+(add?'+':'-')+b+th,say:lvl===0?t:'',show:'<div class="emo" style="font-size:64px">'+e+'</div><p class="nk" style="font-size:30px;line-height:1.9;text-align:center">'+esc(pers(t))+'</p>',ans,expl:a+(add?' + ':' − ')+b+' = '+ans,story:t};},
+   const ans=add?a+b:a-b;return {type:'num',key:'m9:'+a+(add?'+':'-')+b+th,say:'',show:'<div class="emo" style="font-size:64px">'+e+'</div><p class="nk" style="font-size:30px;line-height:1.9;text-align:center">'+esc(pers(t))+'</p>',ans,expl:a+(add?' + ':' − ')+b+' = '+ans,story:add?'יֵשׁ לְךָ '+a+' '+th+'. אַבָּא נָתַן לְךָ עוֹד '+b+'. כַּמָּה '+th+' יֵשׁ לְךָ עַכְשָׁו?':'יֵשׁ לְךָ '+a+' '+th+'. נָתַתָּ '+b+' לְחָבֵר. כַּמָּה '+th+' נִשְׁאֲרוּ לְךָ?'};},
  mT:lvl=>{if(lvl<2){const a=RI(lvl===0?3:1,9);return {type:'num',key:'mT:'+a,say:pick(['כַּמָּה חָסֵר עַד עֶשֶׂר?','כַּמָּה צָרִיךְ לְהוֹסִיף כְּדֵי לְהַגִּיעַ לְעֶשֶׂר?','כַּמָּה מְקוֹמוֹת רֵיקִים יֵשׁ?']),show:'<div class="ask nk" style="justify-content:center">כַּמָּה חָסֵר עַד עֶשֶׂר? <small>(גַּע בַּמְּקוֹמוֹת הָרֵיקִים)</small></div><div class="row" style="justify-content:center;gap:12px">'+tframe(a,true)+'<b class="tfn"></b></div><div class="expr">'+a+' + <span class="q">?</span> = 10</div>',ans:10-a,expl:a+' + '+(10-a)+' = 10'};}
    const a=RI(6,9),b=RI(11-a,9);return {type:'num',key:'mT2:'+a+'+'+b,say:a+' וְעוֹד '+b+'. קֹדֶם מְמַלְּאִים עֶשֶׂר',show:tframes(a,b)+expr(a,'+',b),ans:a+b,expl:a+' + '+(10-a)+' = 10, 10 + '+(b-(10-a))+' = '+(a+b)};},
  mL:lvl=>{const mx=lvl===0?10:20;const plus=Math.random()<.55;let a,b;if(plus){a=RI(1,mx-2);b=RI(1,Math.min(lvl===0?4:9,mx-a));}else{a=RI(3,mx);b=RI(1,Math.min(lvl===0?4:9,a));}
-   const ans=plus?a+b:a-b;return {type:'num',key:'mL:'+a+(plus?'+':'-')+b,say:plus?pick(['הַצְּפַרְדֵּעַ עוֹמֶדֶת עַל '+a+' וְקוֹפֶצֶת '+b+' קָדִימָה. לְאָן הִיא מַגִּיעָה?',a+' וְעוֹד '+b+'. בּוֹא נִקְפֹּץ עַל הַקַּו']):pick(['הַצְּפַרְדֵּעַ עוֹמֶדֶת עַל '+a+' וְקוֹפֶצֶת '+b+' אָחוֹרָה. לְאָן הִיא מַגִּיעָה?',a+' פָּחוֹת '+b+'. בּוֹא נִקְפֹּץ אָחוֹרָה']),show:nline(a,mx)+expr(a,plus?'+':'−',b),ans,expl:a+(plus?' + ':' − ')+b+' = '+ans};},
+   const ans=plus?a+b:a-b;return {type:'num',key:'mL:'+a+(plus?'+':'-')+b,say:plus?pick([a+' וְעוֹד '+b+'. הַצְּפַרְדֵּעַ קוֹפֶצֶת קָדִימָה. לְאָן הִיא מַגִּיעָה?',a+' וְעוֹד '+b+'. בּוֹא נִקְפֹּץ עַל הַקַּו']):pick([a+' פָּחוֹת '+b+'. הַצְּפַרְדֵּעַ קוֹפֶצֶת אָחוֹרָה. לְאָן הִיא מַגִּיעָה?',a+' פָּחוֹת '+b+'. בּוֹא נִקְפֹּץ אָחוֹרָה']),show:nline(a,mx)+expr(a,plus?'+':'−',b),ans,expl:a+(plus?' + ':' − ')+b+' = '+ans};},
  mX:lvl=>{let k,n;do{k=RI(2,lvl===0?3:5);n=RI(1,lvl===0?3:5);}while(k*n>10);const e=R(OBJ);const ans=k*n;
    const sh=(lvl<2?groups(k,n,e):'')+(lvl===0?'<div class="expr" style="font-size:30px">'+Array(k).fill(n).join(' + ')+' = <span class="q">?</span></div>':'<div class="expr">'+k+' × '+n+' = <span class="q">?</span></div>');
    return mNum('mX:'+k+'x'+n,sh,pick([k+' קְבוּצוֹת שֶׁל '+n+'. כַּמָּה יֵשׁ בְּסַךְ הַכֹּל?',k+' פְּעָמִים '+n]),ans,k+' פְּעָמִים '+n+' = '+Array(k).fill(n).join(' + ')+' = '+ans,lvl===0?3:0);},
- m10:lvl=>{if(lvl===2&&Math.random()<.5){const st=R([2,5,10,3]),s0=st*RI(0,3);const seq=[0,1,2,3].map(i=>s0+i*st);return {type:'num',key:'m10s:'+st+','+s0,say:'אֵיזֶה מִסְפָּר בָּא אַחֲרֵי '+seq.slice(0,3).join(', ')+'?',show:'<div class="expr">'+seq.slice(0,3).join(', ')+', <span class="q">?</span></div>',ans:seq[3],expl:'קְפִיצוֹת שֶׁל '+st+': '+seq.join(', ')};}
+ m10:lvl=>{if(lvl===2&&Math.random()<.5){const st=R([2,5,10,3]),s0=st*RI(0,3);const seq=[0,1,2,3].map(i=>s0+i*st);return {type:'num',key:'m10s:'+st+','+s0,say:'אֵיזֶה מִסְפָּר בָּא אַחֲרֵי '+seq.slice(0,3).join(', ')+'?',show:'<div class="expr">'+seq.slice(0,3).join(', ')+', <span class="q">?</span></div>',ans:seq[3],expl:'קְפִיצוֹת שֶׁל '+st+': '+seq.join(', '),explSay:seq.join(', ')};}
    const a=R(lvl===0?[2,5,10]:[2,3,4,5,10]),b=RI(1,lvl===0?4:5),e=R(OBJ);let g='<div class="row" style="direction:ltr;gap:22px">';for(let i=0;i<b;i++)g+='<div class="card" style="padding:8px 10px;background:#f3f9ff">'+objs(a,e).replace('class="objs"','class="objs" style="font-size:34px"')+'</div>';g+='</div>';
    return {type:'num',key:'m10:'+b+'x'+a,say:b+' קְבוּצוֹת שֶׁל '+a,show:(lvl<2?g:'')+expr(b,'×',a),ans:a*b,expl:Array(b).fill(a).join(' + ')+' = '+a*b};},
- m11:lvl=>{if(lvl===0){const n=RI(1,4)*100+RI(0,4)*10+RI(0,9);return mNum('m11:'+n,hunds(n),'',n,Math.floor(n/100)+' מֵאוֹת, '+Math.floor(n%100/10)+' עֲשָׂרוֹת, '+(n%10)+' אַחָדוֹת',3);}
+ m11:lvl=>{if(lvl===0){const n=RI(1,4)*100+RI(0,4)*10+RI(0,9);return Object.assign(mNum('m11:'+n,hunds(n),'',n,Math.floor(n/100)+' מֵאוֹת, '+Math.floor(n%100/10)+' עֲשָׂרוֹת, '+(n%10)+' אַחָדוֹת',3),{explSay:String(n)});}
    if(lvl===1){let a=RI(100,999),b=RI(100,999);while(a===b)b=RI(100,999);return {type:'choice',key:'m11c:'+a+','+b,say:'אֵיזֶה מִסְפָּר גָּדוֹל יוֹתֵר?',ask:'אֵיזֶה מִסְפָּר <b>גָּדוֹל</b> יוֹתֵר? 🐘',show:'',opts:[a,b].map(v=>({h:String(v),v,cls:'txt'})),ans:Math.max(a,b),expl:'מַשְׁוִים קֹדֶם אֶת הַמֵּאוֹת: '+Math.max(a,b)+' > '+Math.min(a,b),explSay:Math.max(a,b)+' גָּדוֹל יוֹתֵר'};}
-   const a=RI(1,6)*100+RI(0,5)*10,b=RI(1,3)*100;return {type:'num',key:'m11a:'+a+'+'+b,say:a+' וְעוֹד '+b,show:expr(a,'+',b),ans:a+b,expl:'מֵאוֹת עִם מֵאוֹת: '+a+' + '+b+' = '+(a+b)};}
+   const a=RI(1,6)*100+RI(0,5)*10,b=RI(1,3)*100;return {type:'num',key:'m11a:'+a+'+'+b,say:a+' וְעוֹד '+b,show:expr(a,'+',b),ans:a+b,expl:'מֵאוֹת עִם מֵאוֹת: '+a+' + '+b+' = '+(a+b),explSay:a+' + '+b+' = '+(a+b)};}
 };
 const SKILLS=[
  {id:'r1',tr:'r',ic:'אָ',t:'הַתְּנוּעָה אַ',g:genVowel(['a'])},
@@ -577,9 +577,34 @@ const fbSay=t=>S.settings.fbVoice!==false?speak(t):new Promise(res=>setTimeout(r
 let CLIPS=null;fetch('private/voice/index.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j==='object')CLIPS=j;}).catch(()=>{});
 const clipKey=u=>u.replace(/[\u0591-\u05C7]/g,'').replace(/[^\u05D0-\u05EA ]/g,'').replace(/\s+/g,' ').trim();
 let clipAudio=null;
-function clipPlan(text){if(!CLIPS)return null;{const w=CLIPS[clipKey(text)];if(w)return [w];}const us=text.split(/(?<=[.!?:])\s+/).map(x=>x.trim()).filter(Boolean);const fs=us.map(u=>CLIPS[clipKey(u)]);return fs.length&&fs.every(Boolean)?fs:null;}
-function playClips(fs,id){return new Promise(res=>{let i=0;const next=()=>{if(id!==speakId||i>=fs.length)return res();const a=new Audio('private/voice/'+fs[i++]);clipAudio=a;a.playbackRate=Math.min(1,Math.max(.8,(S.settings.rate||.9)+.1));a.onended=next;a.onerror=next;a.play().catch(next);};next();});}
-function speak0(text){const id=++speakId;{const plan=clipPlan(pers(text));if(plan)return playClips(plan,id);}text=sayFix(pers(text));
+/* everything without names is recorded too: one public file with all the lines, and window.VOICE={f:file,k:{line:[from,length]}}.
+   A key is the line with its vowels (exact), or "~" and the bare letters. */
+const VOICE=window.VOICE||null;let vBlob=null;
+const VURL=()=>(location.protocol.startsWith('http')&&/\/(play|family)\//.test(location.pathname)?new URL('../play/voice/',location.href).href:'https://mikeiaf.github.io/my-world-app/play/voice/')+VOICE.f;
+async function vLoad(){if(!VOICE||vBlob)return;try{const c=window.caches&&await caches.open('kids-voice'),u=VURL();let r=c&&await c.match(u);if(!r){r=await fetch(u);if(!r.ok)return;if(c){for(const k of await c.keys())await c.delete(k);await c.put(u,r.clone());}}vBlob=await r.blob();}catch(e){}}
+setTimeout(vLoad,window.VOICE_WAIT||4000);
+async function vPart([a,n]){if(vBlob)return vBlob.slice(a,a+n,'audio/mpeg');const r=await fetch(VURL(),{headers:{Range:`bytes=${a}-${a+n-1}`},signal:AbortSignal.timeout&&AbortSignal.timeout(5000)});if(!r.ok)throw 0;const b=await r.blob();return r.status===206?b.slice(0,n,'audio/mpeg'):b.slice(a,a+n,'audio/mpeg');}
+const V_A='\u05B7\u05B8\u05B2\u05B3\u05C7',V_E='\u05B5\u05B6\u05B1';
+const vNorm=w=>w.replace(/[\u05D0-\u05EA][\u0591-\u05C7]*/g,g=>{const c=g[0],m=g.slice(1);return c+(m.includes('\u05BC')&&'בכפו'.includes(c)?'\u05BC':'')+(m.includes('\u05C2')?'\u05C2':'')+([...m].some(x=>V_A.includes(x))?'a':[...m].some(x=>V_E.includes(x))?'e':m.includes('\u05B4')?'i':m.includes('\u05B9')||m.includes('\u05BA')?'o':m.includes('\u05BB')?'u':'');});
+const vBare=w=>'~'+w.replace(/[\u0591-\u05C7]/g,'').replace(/וו/g,'ו').replace(/יי/g,'י');
+/* a lone syllable: letters that sound the same share a recording */
+const vSyl=w=>{const m=/^([א-ת])([\u05BC\u05C2]?)([aeiou]?)(ו\u05BC|וo|[היא])?$/.exec(vNorm(w));if(!m)return null;let c=m[1]+m[2];c={'ט':'ת','ק':'כ\u05BC','ע':'א','ש\u05C2':'ס','כ':'ח'}[c]||c;const v=m[4]==='ו\u05BC'?'u':m[4]==='וo'?'o':m[3];return v?'#'+c+v:null;};
+const vTok=t=>t.replace(/(\d)\s*[−–-]\s*(\d)/g,'$1 פָּחוֹת $2').replace(/−/g,' פָּחוֹת ').replace(/\+/g,' וְעוֹד ').replace(/×/g,' כָּפוּל ').replace(/=/g,' שָׁוֶה ').replace(/["'׳״]/g,'').match(/[\u05D0-\u05EA][\u0591-\u05C7\u05D0-\u05EA]*|\d+/g)||[];
+function vFind(ws){const K=VOICE.k,has=/[\u05B0-\u05BC\u05C7]/;let x=K[ws.map(vNorm).join(' ')];if(x)return x;
+  if(ws.length===1&&has.test(ws[0]))return K[vSyl(ws[0])]||null;
+  return K[ws.map(vBare).join(' ')]||null;}
+function vNum(s){const n=+s,K=VOICE.k;if(K['~'+n])return [K['~'+n]];if(n<100||n>999)return null;const r=n%100,h=K['~'+(n-r)];if(!h)return null;if(!r)return [h];const t=r<=20||r%10===0?K['~ו ~'+r]:K['~'+r];return t?[h,t]:null;}
+function vPlan(t){const W=vTok(t),out=[];if(!W.length)return null;for(let i=0;i<W.length;){let n=Math.min(16,W.length-i),x=null;for(;n;n--)if((x=vFind(W.slice(i,i+n))))break;
+    if(x)out.push(x);else if(/^\d/.test(W[i])&&(x=vNum(W[i]))){out.push(...x);n=1;}else return null;i+=n;}return out;}
+/* one line: a private recording, or a whole public one, or put together from parts */
+function linePlan(u){const w=CLIPS&&CLIPS[clipKey(u)];if(w)return [w];if(!VOICE)return null;const p=vPlan(u);if(p)return p;
+  for(const n of [nm(),nick()].concat(window.KIDS_NAMES||[])){const x=n&&u.replace(new RegExp('[ ,]*'+n.replace(/[^\u0590-\u05FF ]/g,'.')+'(?=\\s*([,.!?:]|$))','g'),'');if(x&&x!==u&&/[א-ת]/.test(x)){const q=vPlan(x);if(q)return q;}}return null;}
+function clipPlan(text){if(!CLIPS&&!VOICE)return null;const w=CLIPS&&CLIPS[clipKey(text)];if(w)return [w];if(VOICE){const x=vPlan(text);if(x)return x;}
+  const us=text.split(/(?<=[.!?:])\s+/).map(x=>x.trim()).filter(x=>/[א-ת\d]/.test(x)),fs=us.map(linePlan);return fs.length&&fs.every(Boolean)?fs.flat():null;}
+async function playClips(fs,id){const urls=[];try{const as=await Promise.all(fs.map(async f=>{let u='private/voice/'+f;if(Array.isArray(f)){u=URL.createObjectURL(await vPart(f));urls.push(u);}const a=new Audio();a.preload='auto';a.src=u;return a;}));
+    for(const a of as){if(id!==speakId)break;clipAudio=a;a.playbackRate=Math.min(1,Math.max(.8,(S.settings.rate||.9)+.1));await new Promise(res=>{a.onended=a.onerror=a.onpause=res;a.play().catch(res);});}}finally{urls.forEach(u=>URL.revokeObjectURL(u));}}
+function speak0(text){const id=++speakId;text=pers(text);const plan=clipPlan(text);if(plan)return playClips(plan,id).catch(()=>{if(id===speakId)return ttsSpeak(text,id);});return ttsSpeak(text,id);}
+function ttsSpeak(text,id){text=sayFix(text);
   if(TTS&&!S.settings.webVoice)return TTS.speak(text,{language:'he',rate:Math.max(.7,S.settings.rate)}).catch(e=>{if(id===speakId&&e&&e.code!=='busy'&&e.code!=='viewer_stopped')return webSpeak(text);});
   if(NAT&&NAT.ttsOk())return natSpeak(text);
   return webSpeak(text);}
@@ -651,7 +676,7 @@ const STARTL=['יַאלְלָה, מַתְחִילִים!','בּוֹא נֵצֵא
 const STREAKL=['שָׁלוֹשׁ בְּרֶצֶף! אַתָּה בּוֹעֵר!','אֵיזֶה רֶצֶף! מַמְשִׁיכִים!','וַאי, אַתָּה לֹא עוֹצֵר!'];
 const FAMP=[{id:'abba',t:'אַבָּא גֵּאֶה בְּךָ!'},{id:'ima',t:'אִמָּא גֵּאָה בְּךָ!'},{id:'girl',t:(window.KIDS?KIDS.girl.name:'')+' גֵּאָה בְּךָ!'}];
 const lastPick={};
-function pick(pool0){const k=pool0[0];let pool=pool0;if(CLIPS&&typeof pool0[0]==='string'){const r=pool0.filter(x=>clipPlan(pers(x)));if(r.length)pool=r;}let c,g=0;do{c=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&c===lastPick[k]&&g++<10);lastPick[k]=c;return c;}
+function pick(pool0){const k=pool0[0];let pool=pool0;if((CLIPS||VOICE)&&typeof pool0[0]==='string'){const r=pool0.filter(x=>clipPlan(pers(x)));if(r.length)pool=r;}let c,g=0;do{c=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&c===lastPick[k]&&g++<10);lastPick[k]=c;return c;}
 
 function refresh(){
   $('hName').textContent=nm();document.querySelectorAll('.nm').forEach(e=>e.textContent=nm());
@@ -766,7 +791,7 @@ function rNum(it,card){
   let val='',wrongOnce=false,locked=false;const nd=card.querySelector('#nd');
   const check=()=>{if(val==='')return;const ok=+val===it.ans;
     if(ok){locked=true;nd.className='disp right';record(it,!wrongOnce);if(!wrongOnce)good().then(()=>later(nextItem,250));else{tone(true);later(nextItem,900);}}
-    else{nd.className='disp wrong';if(!wrongOnce){wrongOnce=true;record(it,false);bad().then(()=>{const ex=card.querySelector('.expl');ex.hidden=false;ex.innerHTML='<span class="nk">'+esc(it.expl)+'</span><br><b style="font-size:40px">'+it.ans+'</b><br><span style="font-size:18px">עַכְשָׁו הַקְלֵד אֶת הַתְּשׁוּבָה 👇</span>';fbSay(it.expl);val='';nd.textContent='';nd.className='disp';});}
+    else{nd.className='disp wrong';if(!wrongOnce){wrongOnce=true;record(it,false);bad().then(()=>{const ex=card.querySelector('.expl');ex.hidden=false;ex.innerHTML='<span class="nk">'+esc(it.expl)+'</span><br><b style="font-size:40px">'+it.ans+'</b><br><span style="font-size:18px">עַכְשָׁו הַקְלֵד אֶת הַתְּשׁוּבָה 👇</span>';fbSay(it.explSay||it.expl);val='';nd.textContent='';nd.className='disp';});}
       else{tone(false);later(()=>{val='';nd.textContent='';nd.className='disp';},500);}}};
   pad.onclick=e=>{const b=e.target.closest('button');if(!b||locked)return;const k=b.dataset.k;
     if(k==='mic'){listen(b,trs=>{if(!trs){setFb('🎤 לֹא שָׁמַעְתִּי. אֶפְשָׁר לְהַקְלִיד','bad');return;}const n=parseNum(trs);if(n==null){setFb('לֹא הֵבַנְתִּי, נַסֵּה שׁוּב 🙂','bad');return;}val=String(n);nd.textContent=val;check();});return;}
@@ -1090,7 +1115,7 @@ if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.onvoicesc
 window.__nativeBack=()=>{if(vidOpen){vidClose(true);return;}if(document.getElementById('gate').classList.contains('on')){document.getElementById('gate').classList.remove('on');return;}if(!document.getElementById('sHome').classList.contains('on')){RD=null;stopSpeak();goHome();}};
 if(!NAT&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 goHome();
-window.__app={S:()=>S,openGate,vidReset,famPop,FAMP,parent,fireworks,runner,SKILLS,WORDS,SENTS,STORIES,matchWord,matchSentence,parseNum,startSkill,firstSyl,pick,speak,PRAISE,OOPS,GREET_A,GREET_B,GREET,COUNTL,STARTL,STREAKL,CALML,RA_OK,RA_TRY,clipPlan,pers,clips:()=>CLIPS};
+window.__app={linePlan,S:()=>S,openGate,vidReset,famPop,FAMP,parent,fireworks,runner,SKILLS,WORDS,SENTS,STORIES,matchWord,matchSentence,parseNum,startSkill,firstSyl,pick,speak,PRAISE,OOPS,GREET_A,GREET_B,GREET,COUNTL,STARTL,STREAKL,CALML,RA_OK,RA_TRY,clipPlan,pers,clips:()=>CLIPS};
 }
 </script>
 </body>
