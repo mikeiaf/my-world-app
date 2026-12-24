@@ -1070,7 +1070,7 @@ function fullBtn(){const can=!!(document.documentElement.requestFullscreen||docu
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fullBtn));
 $('hFull').onclick=goFull;
 // any touch anywhere goes back to full screen
-['click','touchend'].forEach(ev=>document.addEventListener(ev,()=>{if(S.settings.autoFull!==false&&!isFull())goFull();},true));
+['click','touchend'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('.mic,[data-k=mic],#raMic'))return;if(S.settings.autoFull!==false&&!isFull())goFull();},true));
 let installEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;});
 $('startBtn').onclick=()=>{goFull();setTimeout(fullBtn,800);if(!S.name){const v=$('nameIn').value.trim();if(!v){$('nameIn').focus();return;}S.name=v;save();}$('start').remove();tone(true);const first=!S.introDone;const m=goHome();autoSay(first?m+' '+INTRO():m);if(first){S.introDone=true;save();}};
 // tap any instruction line to hear it

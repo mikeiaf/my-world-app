@@ -1180,7 +1180,7 @@ function fullBtn(){const can=!!(document.documentElement.requestFullscreen||docu
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fullBtn));
 $('hFull').onclick=goFull;
 // any touch anywhere goes back to full screen
-['click','touchend'].forEach(ev=>document.addEventListener(ev,()=>{if(!window.__shellOpen&&S.settings.autoFull!==false&&!isFull())goFull();},true));
+['click','touchend'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('.mic,[data-k=mic],#raMic'))return;if(!window.__shellOpen&&S.settings.autoFull!==false&&!isFull())goFull();},true));
 let installEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;});
 $('startBtn').onclick=()=>{goFull();setTimeout(fullBtn,800);if(!S.name){const v=$('nameIn').value.trim();if(!v){$('nameIn').focus();return;}S.name=v;save();}$('start').remove();tone(true);const first=!S.introDone;const m=goHome();autoSay(first?m+' '+INTRO():m);if(first){S.introDone=true;save();}};
 // tap any instruction line to hear it
@@ -1331,7 +1331,7 @@ function drawHome(){const s=stats(),o=device().open;
   return `<div class="p-two"><button class="p-kid" data-kid="boy">${face('boy')}<b>${esc(K.boy.plain)}</b><small>${s.today.q?s.today.q===1?'היום: תשובה אחת':`היום: ${s.today.q} תשובות`:'היום עוד לא תרגל'}</small><i>ניהול</i></button><button class="p-kid" data-kid="girl">${face('girl')}<b>${esc(K.girl.plain)}</b><small>${tables().daily?.day===dayNo()?`היום: ${tables().daily.correct===1?'תשובה נכונה אחת':tables().daily.correct+' תשובות נכונות'}`:'היום עוד לא תרגלה'}</small><i>ניהול</i></button></div>
   ${phone()?drawTablets():`<div class="p-card"><h2>מה נפתח בטאבלט הזה</h2><p class="p-sub">בטאבלט של ילד אחד אפשר לדלג על מסך הבחירה.</p>${opener('',o)}</div>
   ${net()?drawPairing():''}
-  ${window.KIDS_PC?`<div class="p-card"><h2>תמונות והקלטות</h2><p class="p-sub">${window.KIDS_PRIVATE?'נטענו ושמורות רק במכשיר הזה.':'טוענים פעם אחת את הקובץ family-pack.json. הוא נשמר רק במכשיר הזה ולא עולה לרשת.'}</p><label class="p-btn w" style="display:block;text-align:center;cursor:pointer">${window.KIDS_PRIVATE?'טעינה מחדש':'בחירת הקובץ'}<input type="file" data-pack hidden></label></div>`:''}
+  ${window.KIDS_PC?`<div class="p-card"><h2>מיקרופון</h2><p class="p-sub" id="micInfo">מאשרים פעם אחת כאן, וזה נשאר לכל התרגילים.</p><button class="p-btn w" data-a="mic">הפעלת המיקרופון</button></div><div class="p-card"><h2>תמונות והקלטות</h2><p class="p-sub">${window.KIDS_PRIVATE?'נטענו ושמורות רק במכשיר הזה.':'טוענים פעם אחת את הקובץ family-pack.json. הוא נשמר רק במכשיר הזה ולא עולה לרשת.'}</p><label class="p-btn w" style="display:block;text-align:center;cursor:pointer">${window.KIDS_PRIVATE?'טעינה מחדש':'בחירת הקובץ'}<input type="file" data-pack hidden></label></div>`:''}
   <div class="p-card"><h2>קול ותמונות</h2><p class="p-sub">קול ההקראה, תמונות המשפחה וקוד הכניסה נשמרים רק בטאבלט.</p><button class="p-btn l w" data-a="device">פתיחת הגדרות הטאבלט</button></div>
   ${net()?'':'<p class="p-empty">הכול נשמר במכשיר הזה בלבד, בלי חיבור לרשת.</p>'}`}`;}
 const opener=(id,o)=>`<div class="p-tabs" style="margin:0">${[['boy',K.boy.plain],['pick','בחירת ילד'],['girl',K.girl.plain]].map(([v,t])=>`<button data-open="${v}" data-dev="${esc(id)}" class="${o===v?'on':''}" aria-pressed="${o===v}">${esc(t)}</button>`).join('')}</div>`;
@@ -1380,7 +1380,7 @@ P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;c
   if(d.a==='signout')return void net().signOut();
   if(d.a==='code'){b.disabled=true;return void net().newCode().then(c=>{code=c;setTimeout(()=>{code='';quietParent();},15*60000);drawParent();},()=>{b.disabled=false;toast('לא הצליח. בדקו חיבור והרשאה');});}
   if(d.a==='exit')return start();if(d.a==='up'){kid=null;P.scrollTop=0;return drawParent();}
-  if(d.a==='device')return deviceSettings();if(d.a==='delmsg')return change(f=>{f[kid].msg=null;});
+  if(d.a==='mic'){const say=t=>{const i=$('micInfo');if(i)i.textContent=t;};say('רגע, בעוד כמה שניות תופיע בקשה. לחצו "אישור".');return void window.__askMic().then(()=>say('המיקרופון פועל.'),async e=>say(await window.__micState()==='denied'?'המיקרופון חסום לאתר הזה. בשורת הכתובת לוחצים על הסמל שליד הכתובת, ואז הרשאות.':'לא אושר. סגרו אפליקציות שמציגות משהו מעל המסך ונסו שוב.'));}if(d.a==='device')return deviceSettings();if(d.a==='delmsg')return change(f=>{f[kid].msg=null;});
   if(d.kid){kid=d.kid;tab='prog';drawParent();P.scrollTop=0;return;}
   if(d.tab){tab=d.tab;drawParent();P.scrollTop=0;return;}
   if(d.open&&d.dev)return net().setDevice(d.dev,{open:d.open}).then(()=>toast('נשמר'),()=>toast('לא נשמר, אין חיבור'));
