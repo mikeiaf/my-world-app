@@ -14,7 +14,7 @@ const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}c
 const TILES=[['goDay','⭐','משימת היום'],['goRA','🎤','קוראים בקול'],['goRead','📚','אי הקריאה'],['goMath','🔢','אי החשבון'],['goDino','🦖','הדינו: חיבור וחיסור'],['goAlbum','🦁','האלבום שלי']];
 function defaults(){const p=read(PKEY,{}),s=p.settings||{};
   return {v:1,boy:{tiles:TILES.map(t=>({id:t[0],on:true})),words:[],sents:[],hidden:[],open:[],vids:p.vids||A.DEF_VIDS.slice(),
-    vidOn:s.vidOn!==false,vidEvery:s.vidEvery||5,vidLen:s.vidLen||3,round:s.round||8,minutes:s.minutes||15,mic:s.mic!==false,dinoUnlock:false,msg:null},
+    vidOn:s.vidOn!==false,vidEvery:s.vidEvery||5,vidLen:s.vidLen||3,round:s.round||8,minutes:s.minutes||15,mic:s.mic!==false,fbVoice:true,dinoUnlock:false,msg:null},
    girl:{tiles:[],unlock:false,msg:null}};}
 function family(){const d=defaults(),f=read(FKEY,{});const e={...d.boy,...f.boy};
   // tiles added in a later version join the saved order
@@ -36,7 +36,7 @@ window.__raPool=(k,base)=>{const c=family().boy,own=k==='s'?c.sents:c.words.map(
 window.__raHidden=x=>family().boy.hidden.includes(x);
 function applyBoy(){const c=family().boy,S=A.S(),s=S.settings;
   const every=s.vidEvery||5;
-  S.name=K.boy.name;S.open=c.open;s.round=c.round;s.minutes=c.minutes;s.mic=c.mic;s.vidOn=c.vidOn;s.vidEvery=c.vidEvery;s.vidLen=c.vidLen;
+  S.name=K.boy.name;S.open=c.open;s.round=c.round;s.minutes=c.minutes;s.mic=c.mic;s.fbVoice=c.fbVoice;s.vidOn=c.vidOn;s.vidEvery=c.vidEvery;s.vidLen=c.vidLen;
   if(JSON.stringify(S.vids)!==JSON.stringify(c.vids)){S.vids=c.vids.slice();S.vidIdx=null;}
   if(every!==c.vidEvery)A.vidReset();
   mine.forEach(w=>{const i=A.WORDS.indexOf(w);if(i>=0)A.WORDS.splice(i,1);});
@@ -66,9 +66,9 @@ function go(v){
   closeFrame();A.stopSpeak();$('kMsg').classList.remove('on');view=v;window.__shellOpen=v!=='boy';document.body.classList.toggle('k-shell',v!=='boy');
   $('kPick').classList.toggle('on',v==='pick');$('kGirl').classList.toggle('on',v==='girl');$('kPar').classList.toggle('on',v==='parent'||v==='login');
   if(v==='login')drawLogin();if(v==='pick'){if(updateReady)return location.reload();drawPick();}if(v==='parent')drawParent();
-  if(v==='girl'){drawGirl();if(!letter('girl'))A.speak(HELLO());}
+  if(v==='girl'){drawGirl();letter('girl');}
   if(v==='boy'){A.reload();applyBoy();$('hSwitch').hidden=device().open!=='pick';
-    if($('start')){$('nameBox').hidden=true;$('startBtn').click();}else{const m=A.goHome();A.speak(m);}
+    if($('start')){$('nameBox').hidden=true;$('startBtn').click();}else{A.goHome();}
     letter('boy');}
 }
 const home=()=>go('pick');
@@ -87,8 +87,8 @@ function girlTiles(){const s=tables(),due=dueNow(),done=Object.keys(s.done||{}).
   return [['home','הַמַּסָּע',done>=EM_LEVELS?'סִיַּמְתְּ אֶת הַכֹּל!':`שָׁלָב ${done+1} מִתּוֹךְ ${EM_LEVELS}`,'#b06ef5,#f15bb5'],
    ...(due?[['review','חֲזָרָה יוֹמִית',due===1?'תַּרְגִּיל אֶחָד מְחַכֶּה':`${Math.min(12,due)} תַּרְגִּילִים מְחַכִּים`,'#ff9a3c,#ff5f5f']]:[]),
    ['games','מִשְׂחָקִים','בּוּעוֹת, מִפְלֶצֶת וְזוּגוֹת','#1c9bf0,#4c6ef5'],['pet','הֶחָבֵר שֶׁלִּי',`${s.coins||0} מַטְבְּעוֹת`,'#0fa57a,#12b886'],['table','הַלּוּחַ',`לָמַדְתְּ ${(s.learned||[]).length} מִתּוֹךְ 55`,'#7048e8,#9b5de5']];}
-function drawGirl(){const c=family().girl,t=girlTiles();$('kGirl').innerHTML=`<div class="k-em"><div class="k-top">${device().open==='pick'?'<button data-a="home" aria-label="חזרה לבחירת ילד">👥</button>':'<span></span>'}<b class="nk">הָעוֹלָם שֶׁל ${esc(K.girl.name)}</b><button data-a="gate" aria-label="הורים">🔒</button></div><div class="k-hero">${face('girl')}<h1 class="nk">${esc(HELLO())}</h1></div><h2 class="nk">חֶשְׁבּוֹן: לוּחַ הַכֶּפֶל</h2><div class="k-math" style="--n:${t.length}">${t.map(([v,n,sub,g])=>`<button data-m="${v}" style="background:linear-gradient(160deg,${g})">${ART[v]}<b class="nk">${n}</b><small class="nk">${sub}</small></button>`).join('')}</div>${c.tiles.length?`<h2 class="nk">בְּקָרוֹב</h2><div class="k-soon">${c.tiles.map((x,i)=>`<button data-t="${i}"><span>${esc(x.e)}</span><b class="nk">${esc(x.t)}</b></button>`).join('')}</div>`:''}</div>`;}
-$('kGirl').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a==='home')return home();if(b.dataset.a==='gate')return A.openGate();if(b.dataset.m)return openFrame('girl',b.dataset.m);
+function drawGirl(){const c=family().girl,t=girlTiles();$('kGirl').innerHTML=`<div class="k-em"><div class="k-top">${device().open==='pick'?'<button data-a="home" aria-label="חזרה לבחירת ילד">👥</button>':'<span></span>'}<b class="nk">הָעוֹלָם שֶׁל ${esc(K.girl.name)}</b><button data-a="gate" aria-label="הורים">🔒</button></div><div class="k-hero">${face('girl')}<h1 class="nk">${esc(HELLO())} <button data-a="hello" class="k-hear" aria-label="להשמיע">🔊</button></h1></div><h2 class="nk">חֶשְׁבּוֹן: לוּחַ הַכֶּפֶל</h2><div class="k-math" style="--n:${t.length}">${t.map(([v,n,sub,g])=>`<button data-m="${v}" style="background:linear-gradient(160deg,${g})">${ART[v]}<b class="nk">${n}</b><small class="nk">${sub}</small></button>`).join('')}</div>${c.tiles.length?`<h2 class="nk">בְּקָרוֹב</h2><div class="k-soon">${c.tiles.map((x,i)=>`<button data-t="${i}"><span>${esc(x.e)}</span><b class="nk">${esc(x.t)}</b></button>`).join('')}</div>`:''}</div>`;}
+$('kGirl').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a==='home')return home();if(b.dataset.a==='gate')return A.openGate();if(b.dataset.a==='hello')return void A.speak(HELLO());if(b.dataset.m)return openFrame('girl',b.dataset.m);
   const t=family().girl.tiles[b.dataset.t];if(!t)return;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)b.firstChild.animate([{transform:'scale(1)'},{transform:'scale(1.4) rotate(12deg)'},{transform:'scale(1)'}],600);A.speak(t.t+'. בְּקָרוֹב!');};
 
 /* ---------- the times tables engine runs in a frame, with the tablet's voice lent to it ---------- */
@@ -107,9 +107,9 @@ $('goMath').insertAdjacentHTML('afterend','<button class="tile t-dino" id="goDin
 $('goDino').onclick=()=>openFrame('boy','home');
 function drawDino(){const n=Object.keys(dino().done||{}).length;$('dinoInfo').textContent=`חִבּוּר וְחִסּוּר · ${n} מִתּוֹךְ ${ET_LEVELS}`;}
 function letter(id){const m=family()[id].msg,seen=read(SEEN,{});if(!m||seen[id]===m.at)return false;
-  const g=id==='girl';$('kMsg').innerHTML=`<div><div class="k-e">💌</div><h2 class="nk">הוֹדָעָה מֵאַבָּא</h2><p class="nk">${esc(m.t)}</p><button class="btn pri nk">תּוֹדָה, אַבָּא!</button></div>`;
-  $('kMsg').className='on'+(g?' over':'');$('kMsg').querySelector('button').onclick=()=>{seen[id]=m.at;write(SEEN,seen);A.stopSpeak();$('kMsg').className='';};
-  setTimeout(()=>{if($('kMsg').classList.contains('on'))A.speak('הוֹדָעָה מֵאַבָּא. '+m.t);},50);return true;}
+  const g=id==='girl';$('kMsg').innerHTML=`<div><div class="k-e">💌</div><h2 class="nk">הוֹדָעָה מֵאַבָּא</h2><p class="nk">${esc(m.t)}</p><button class="btn k-say" aria-label="להשמיע">🔊</button> <button class="btn pri nk k-ok">תּוֹדָה, אַבָּא!</button></div>`;
+  $('kMsg').className='on'+(g?' over':'');$('kMsg').querySelector('.k-ok').onclick=()=>{seen[id]=m.at;write(SEEN,seen);A.stopSpeak();$('kMsg').className='';};
+  $('kMsg').querySelector('.k-say').onclick=()=>A.speak('הוֹדָעָה מֵאַבָּא. '+m.t);return true;}
 
 /* ---------- parent panel ---------- */
 let kid=null,tab='prog',find='';
@@ -164,8 +164,8 @@ function found(){const h=family().boy.hidden,q=bare(find);const l=q?banks().filt
 function tGirl(){const c=family().girl;return `<div class="p-card"><h2>העולם של ${esc(K.girl.plain)}</h2><p class="p-sub">לוח הכפל כבר בפנים. כאן מוסיפים כפתורי "בקרוב" לדברים שיגיעו בהמשך.</p><form class="p-add" data-f="tile"><input name="e" class="p-emo" placeholder="🙂" maxlength="8" aria-label="אימוג'י"><input name="w" placeholder="שם הפעילות" maxlength="20" aria-label="שם הפעילות" autocomplete="off"><button class="p-btn">הוספה</button></form>${c.tiles.map((t,i)=>`<div class="p-row"><span class="nk">${esc(t.e)} ${esc(t.t)}</span><button class="p-ic" data-del="tiles" data-i="${i}" aria-label="מחיקה">✕</button></div>`).join('')}</div>`;}
 function tTime(){const c=family().boy,r=(t,s,x)=>`<div class="p-row"><span>${t}${s?`<small>${s}</small>`:''}</span>${x}</div>`;
   return `<div class="p-card"><h2>סרטון פרס</h2>${r('סרטון פרס פעיל','',sw(c.vidOn,'data-flip="vidOn"','סרטון פרס'))}${r('דקות למידה עד סרטון','',sel('vidEvery',[3,5,7,10,15],c.vidEvery,'דקות למידה עד סרטון'))}${r('דקות צפייה','',sel('vidLen',[2,3,4,5],c.vidLen,'דקות צפייה'))}</div>
-  <div class="p-card"><h2>תרגול</h2>${r('שאלות בכל סבב','',sel('round',[6,8,10,12],c.round,'שאלות בכל סבב'))}${r('דקות עד הצעה להפסקה','ההפסקה היא המלצה. נעילה של הטאבלט עושים ב־Family Link.',sel('minutes',[10,15,20,30],c.minutes,'דקות עד הצעה להפסקה'))}${r('מיקרופון','כשהוא כבוי, מבוגר מאשר את הקריאה.',sw(c.mic,'data-flip="mic"','מיקרופון'))}</div>`;}
-function tMsg(){const m=family()[kid].msg;return `<div class="p-card"><h2>הודעה ל${esc(K[kid].plain)}</h2><p class="p-sub">מופיעה פעם אחת בכניסה, והטאבלט מקריא אותה.</p><form data-f="msg"><textarea name="w" rows="3" maxlength="160" aria-label="הודעה"></textarea><button class="p-btn w">שליחה</button></form></div>${m?`<div class="p-card"><h2>ההודעה האחרונה</h2><div class="p-row"><span>${esc(m.t)}<small>${read(SEEN,{})[kid]===m.at?'נקראה':'מחכה בכניסה הבאה'}</small></span><button class="p-ic" data-a="delmsg" aria-label="מחיקת ההודעה">✕</button></div></div>`:''}`;}
+  <div class="p-card"><h2>תרגול</h2>${r('שאלות בכל סבב','',sel('round',[6,8,10,12],c.round,'שאלות בכל סבב'))}${r('דקות עד הצעה להפסקה','ההפסקה היא המלצה. נעילה של הטאבלט עושים ב־Family Link.',sel('minutes',[10,15,20,30],c.minutes,'דקות עד הצעה להפסקה'))}${r('מיקרופון','כשהוא כבוי, מבוגר מאשר את הקריאה.',sw(c.mic,'data-flip="mic"','מיקרופון'))}${r('עידוד בקול אחרי תשובה','כל דיבור אחר נשמע רק בלחיצה על הרמקול.',sw(c.fbVoice,'data-flip="fbVoice"','עידוד בקול אחרי תשובה'))}</div>`;}
+function tMsg(){const m=family()[kid].msg;return `<div class="p-card"><h2>הודעה ל${esc(K[kid].plain)}</h2><p class="p-sub">מופיעה פעם אחת בכניסה. לחיצה על הרמקול מקריאה אותה.</p><form data-f="msg"><textarea name="w" rows="3" maxlength="160" aria-label="הודעה"></textarea><button class="p-btn w">שליחה</button></form></div>${m?`<div class="p-card"><h2>ההודעה האחרונה</h2><div class="p-row"><span>${esc(m.t)}<small>${read(SEEN,{})[kid]===m.at?'נקראה':'מחכה בכניסה הבאה'}</small></span><button class="p-ic" data-a="delmsg" aria-label="מחיקת ההודעה">✕</button></div></div>`:''}`;}
 const P=$('kPar');
 P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,ei=f=>f.boy;
   if(d.frame)return openFrame(d.frame,'parent');
