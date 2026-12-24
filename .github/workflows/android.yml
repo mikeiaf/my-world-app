@@ -2,7 +2,7 @@ name: Build Android app
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'icon-*.png', 'android/**', '.github/workflows/android.yml']
+    paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,8 +18,7 @@ jobs:
       - name: Copy web app into the Android assets
         run: |
           mkdir -p android/app/src/main/assets/www
-          cp index.html icon-192.png icon-512.png android/app/src/main/assets/www/
-          if [ -d audio ]; then cp -r audio android/app/src/main/assets/www/; fi
+          cp family/index.html family/build.txt family/icon-192.png android/app/src/main/assets/www/
       - name: Build unsigned release APK
         working-directory: android
         env: { VERSION_CODE: '${{ github.run_number }}' }

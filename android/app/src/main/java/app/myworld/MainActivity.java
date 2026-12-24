@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
   private String voiceName = null;
   private SpeechRecognizer rec;
   private WebViewAssetLoader loader;
+  private Updater updater;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -43,6 +44,7 @@ public class MainActivity extends Activity {
     web = new WebView(this);
     setContentView(web);
     hideBars();
+    updater = new Updater(this, () -> js("window.__updateReady&&window.__updateReady()"));
     loader = new WebViewAssetLoader.Builder().addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
@@ -51,7 +53,10 @@ public class MainActivity extends Activity {
     s.setMediaPlaybackRequiresUserGesture(false);
     s.setTextZoom(100);
     web.setWebViewClient(new WebViewClient() {
-      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return loader.shouldInterceptRequest(r.getUrl()); }
+      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+        WebResourceResponse u = updater.page(r.getUrl());
+        return u != null ? u : loader.shouldInterceptRequest(r.getUrl());
+      }
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         Uri u = r.getUrl();
         if ("appassets.androidplatform.net".equals(u.getHost())) return false;
@@ -90,6 +95,7 @@ public class MainActivity extends Activity {
 
   @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
   @Override public void onBackPressed() { js("window.__nativeBack&&window.__nativeBack()"); }
+  @Override protected void onResume() { super.onResume(); updater.check(); }
   @Override protected void onPause() { super.onPause(); if (tts != null) tts.stop(); }
   @Override protected void onDestroy() { if (tts != null) tts.shutdown(); if (rec != null) rec.destroy(); super.onDestroy(); }
 
@@ -134,6 +140,7 @@ public class MainActivity extends Activity {
   }
 
   class Bridge {
+    @JavascriptInterface public void pageOk() { updater.confirmed(); }
     @JavascriptInterface public boolean ttsOk() { return ttsReady; }
     @JavascriptInterface public void speak(String text, float rate, String id) {
       if (!ttsReady) { js("window.__nativeSpoke&&window.__nativeSpoke(" + JSONObject.quote(id) + ")"); return; }

@@ -1,0 +1,7 @@
+node_modules/
+site/
+dist/
+private/
+*.private.*
+test*.js
+*.jks
