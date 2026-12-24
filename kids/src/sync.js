@@ -8,8 +8,8 @@ const cfg=window.FIREBASE;
 if(cfg){
 const KEYS={family:'kids-family-v1',boy:'kids-world-v1',tables:'em_state',dino:'et_state',seen:'kids-msg-seen-v1',names:'kids-names-v1'};
 const META='kids-sync-v1',FID='kids-fid',GAP=20000;
-const role=window.Native||/[?&]tablet\b/.test(location.search)?'tablet':'phone';
-const app=initializeApp(cfg);
+const role=window.Native||window.KIDS_PC||/[?&]tablet\b/.test(location.search)?'tablet':'phone';
+const app=window.KIDS_PC?initializeApp(cfg,'play'):initializeApp(cfg);
 // Tablets never use the Google window, so they skip the code that opens it
 const auth=role==='tablet'?initializeAuth(app,{persistence:[indexedDBLocalPersistence,browserLocalPersistence]}):getAuth(app);
 const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
@@ -77,7 +77,7 @@ net.newCode=async()=>{const n=crypto.getRandomValues(new Uint32Array(2)),code=St
 net.pair=async code=>{if(!auth.currentUser)await signInAnonymously(auth);
   const p=await getDoc(doc(db,'pairs',code));if(!p.exists()||p.data().until.toMillis()<Date.now())throw new Error('code');
   const fid=p.data().f;
-  await setDoc(doc(db,'families',fid,'devices',auth.currentUser.uid),{code,name:'טאבלט '+code.slice(-2),open:'pick',seen:Timestamp.now()});
+  await setDoc(doc(db,'families',fid,'devices',auth.currentUser.uid),{code,name:(window.KIDS_PC?'מחשב ':'טאבלט ')+code.slice(-2),open:'pick',seen:Timestamp.now()});
   if(window.KIDS_PRIVATE)put(KEYS.names,JSON.stringify(Object.fromEntries(Object.entries(window.KIDS).map(([k,x])=>[k,{name:x.name,plain:x.plain}]))));
   meta={};saveMeta();put(FID,fid);net.fid=fid;follow();};
 net.setDevice=(id,x)=>updateDoc(doc(db,'families',net.fid,'devices',id),x);

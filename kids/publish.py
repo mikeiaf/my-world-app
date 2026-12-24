@@ -5,7 +5,7 @@ import base64,tempfile,hashlib,json,pathlib,re,shutil,subprocess,sys,time
 here=pathlib.Path(__file__).parent;out=pathlib.Path(sys.argv[1])/'family';key=pathlib.Path(sys.argv[2]);out.mkdir(exist_ok=True)
 html=(here/'site/index.html').read_bytes()
 # Never publish names, photos or an address
-plain=re.sub('[\u0591-\u05c7]','',html.decode('utf8'));block=[w.strip() for w in (key/'never-publish.txt').read_text('utf8').splitlines() if w.strip()]
+plain=re.sub('[\u0591-\u05c7]','',html.decode('utf8')+(here/'site/play/index.html').read_text('utf8'));block=[w.strip() for w in (key/'never-publish.txt').read_text('utf8').splitlines() if w.strip()]
 found=[w for w in block if w.lower() in plain.lower()]
 if found:sys.exit('private text in the public page, stopped: %d matches'%len(found))
 build=time.strftime('%Y%m%d%H%M',time.gmtime());sha=hashlib.sha256(html).hexdigest()
@@ -19,4 +19,6 @@ with tempfile.NamedTemporaryFile(dir='/dev/shm') as t:
 (out/'index.html').write_bytes(html);(out/'build.txt').write_text(build)
 (out/'update.json').write_text(json.dumps({'build':int(build),'sha256':sha,'sig':base64.b64encode(sig).decode()}))
 for f in('src/sw.js','src/manifest.json','icon/icon-192.png','icon/icon-512.png'):shutil.copy(here/f,out/pathlib.Path(f).name)
+play=out.parent/'play';play.mkdir(exist_ok=True);shutil.copy(here/'site/play/index.html',play)
+for a,b in(('src/sw-play.js','sw.js'),('src/manifest-play.json','manifest.json'),('icon/icon-192.png','icon-192.png'),('icon/icon-512.png','icon-512.png')):shutil.copy(here/a,play/b)
 print('build',build,len(html)//1024,'KB')
