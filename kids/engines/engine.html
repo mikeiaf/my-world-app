@@ -190,6 +190,7 @@ h2{font-size:34px;margin:6px 0 14px;line-height:1.1;color:#fff;text-shadow:0 3px
 .scroll{overflow-x:auto}
 @media(max-width:700px){.hero{grid-template-columns:1fr}.hero .bub:after{display:none}.stage{grid-template-columns:1fr}.stage .mascot{max-width:110px}.opt{min-height:110px}.pad button{min-height:64px;font-size:30px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#pCard.need .ask::before{animation:sayp 1.4s ease-in-out infinite}#pCard.need .show{cursor:pointer}#pSay.need{background:var(--pri,#ffd23f);animation:sayp 1.4s ease-in-out infinite}@keyframes sayp{50%{transform:scale(1.14)}}@media(prefers-reduced-motion:reduce){#pSay.need{animation:none;outline:4px solid #ffd23f}}
 </style>
 <script src="private/config.js" onerror="void 0"></script>
 </head>
@@ -568,6 +569,10 @@ let speakId=0;
 function sayFix(t){return t.replace(/כָּל/g,'כּוֹל').replace(/\bכל הכבוד/g,'כּוֹל הכבוד').replace(/חׇכְמָה/g,'חוֹכְמָה');}
 function speak(text){if(!text)return Promise.resolve();const pr=speak0(text);document.body.classList.add('speaking');const me=++spkTok;pr.then(()=>{if(me===spkTok)document.body.classList.remove('speaking');},()=>{if(me===spkTok)document.body.classList.remove('speaking');});return pr;}
 let spkTok=0;
+/* The app talks only when a speaker button is pressed. autoSay marks lines that used to start by themselves;
+   fbSay is the short reaction to the child's own answer, which the parent can turn off. */
+const autoSay=t=>S.settings.autoSay?speak(t):Promise.resolve();
+const fbSay=t=>S.settings.fbVoice!==false?speak(t):new Promise(res=>setTimeout(res,1100));
 /* recorded voice clips (private APK only): private/voice/index.json maps normalized line -> file */
 let CLIPS=null;fetch('private/voice/index.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j==='object')CLIPS=j;}).catch(()=>{});
 const clipKey=u=>u.replace(/[\u0591-\u05C7]/g,'').replace(/[^\u05D0-\u05EA ]/g,'').replace(/\s+/g,' ').trim();
@@ -695,7 +700,7 @@ function startReview(){
 }
 function beginRound(r){
   RD=Object.assign(r,{q:r.items.slice(),n:r.items.length,res:[],cur:null,t0:Date.now()});
-  $('playMascot').innerHTML=lion();show('sPlay');streakN=0;speak(pick(STARTL)).then(()=>{if(RD===r)nextItem();});
+  $('playMascot').innerHTML=lion();show('sPlay');streakN=0;autoSay(pick(STARTL)).then(()=>setTimeout(()=>{if(RD===r)nextItem();},700));
   $('pCard').innerHTML='<div class="show"><div class="emo">⚽</div><h2 class="nk" style="color:var(--ink);text-shadow:none">'+esc(pers(r.title||''))+'</h2></div>';
 }
 function dotsHTML(){let h='';for(let i=0;i<RD.n;i++)h+='<i class="'+(i<RD.res.length?(RD.res[i]?'ok':'no'):i===RD.res.length?'now':'')+'"></i>';return h;}
@@ -708,11 +713,12 @@ function nextItem(){
   RD.lastAsk=RD.lastAsk||'';
   ({choice:rChoice,num:rNum,build:rBuild,read:rRead,sent:rSent,voice:rVoice})[it.type](it,card);idleReset();
   const ask=card.querySelector('.ask');const at=ask?ask.textContent.replace(/[^\u0590-\u05FF0-9 ,.?!]/g,' ').trim():'';
-  if(at&&at!==RD.lastAsk&&it.type!=='voice'){RD.lastAsk=at;const sy=it.say;speak(at).then(()=>{if(sy&&RD&&RD.cur===it)speak(sy);});}else if(at)RD.lastAsk=at;
+  if(at&&at!==RD.lastAsk&&it.type!=='voice'){RD.lastAsk=at;const sy=it.say;autoSay(at).then(()=>{if(sy&&RD&&RD.cur===it)autoSay(sy);});}else if(at)RD.lastAsk=at;
+  const need=!S.settings.autoSay&&(!!it.say||!!it.story||it.type==='voice');$('pSay').classList.toggle('need',need);card.classList.toggle('need',need);
 }
 const CALML=['קַח אֶת הַזְּמַן, אֵין לַחַץ.','תַּחְשֹׁב בְּשֶׁקֶט, אֲנִי מְחַכֶּה.','אֵין מַהֵר. נַסֵּה לַחְשֹׁב שׁוּב.','אַתָּה יָכוֹל! לְאַט לְאַט.'];
 let idleT=null,idleN=0;function idleReset(){clearTimeout(idleT);idleN=0;idleArm();}
-function idleArm(){clearTimeout(idleT);if(!RD||!RD.cur)return;idleT=setTimeout(()=>{if(!RD||!RD.cur||!$('sPlay').classList.contains('on'))return;idleN++;if(idleN>2)return;const it=RD.cur;speak(pick(CALML)).then(()=>{if(RD&&RD.cur===it&&it.say)speak(it.say);});idleArm();},45000);}
+function idleArm(){clearTimeout(idleT);if(!RD||!RD.cur)return;idleT=setTimeout(()=>{if(!RD||!RD.cur||!$('sPlay').classList.contains('on'))return;idleN++;if(idleN>2)return;const it=RD.cur;autoSay(pick(CALML)).then(()=>{if(RD&&RD.cur===it&&it.say)autoSay(it.say);});idleArm();},45000);}
 document.addEventListener('pointerdown',()=>{if(RD&&RD.cur)idleReset();},true);
 function itemSkill(it){return it._sk||RD.sk;}
 function record(it,ok){
@@ -731,32 +737,36 @@ function record(it,ok){
 }
 let streakN=0;
 function good(){tone(true);mascotAct('jump');streakN++;
-  if(streakN%3===0&&Math.random()<.7){burst();const p=pick(STREAKL);setFb('🔥 '+pers(p),'ok');return speak(p);}
+  if(streakN%3===0&&Math.random()<.7){burst();const p=pick(STREAKL);setFb('🔥 '+pers(p),'ok');return fbSay(p);}
   const fam=famList();if(fam.length&&Math.random()<.12){const f=R(fam);return famPop(f);}
-  const p=pick(PRAISE);setFb('🎉 '+pers(p),'ok');return speak(p);}
-function bad(){streakN=0;tone(false);mascotAct('sad');const p=pick(OOPS);setFb(p,'bad');return speak(p);}
+  const p=pick(PRAISE);setFb('🎉 '+pers(p),'ok');return fbSay(p);}
+function bad(){streakN=0;tone(false);mascotAct('sad');const p=pick(OOPS);setFb(p,'bad');return fbSay(p);}
 function setFb(t,c){const f=document.querySelector('#pCard .fb');if(f){f.textContent=t;f.style.color=c==='ok'?'var(--ok)':'var(--coral)';}}
 const later=(f,ms)=>setTimeout(f,ms);
-$('pSay').onclick=()=>{const it=RD&&RD.cur;if(!it)return;if(it.type==='sent')speak(SENTS[it.si].t);else if(it.type==='voice')speak(it.q);else if(it.type==='read'||it.type==='build')speak(it.type==='build'?it.say:'');else speak(it.say||it.story||'');};
+$('pSay').onclick=()=>{const it=RD&&RD.cur;if(!it)return;$('pSay').classList.remove('need');$('pCard').classList.remove('need');
+  const ask=document.querySelector('#pCard .ask'),a=ask?ask.textContent.replace(/[^\u0590-\u05FF0-9 ,.?!]/g,' ').replace(/\s+/g,' ').trim():'';
+  const t=it.type==='sent'?SENTS[it.si].t:it.type==='voice'?it.q:it.type==='read'?'':it.say||it.story||'';
+  if(!a||it.type==='voice'||it.type==='sent'||a===t)return void speak(t||a||[...document.querySelectorAll('#pCard .note,#pCard .show')].map(x=>x.textContent.trim()).find(Boolean)||'');
+  const p=speak(a),id=speakId;p.then(()=>{if(RD&&RD.cur===it&&t&&id===speakId)speak(t);});};
 
 function rChoice(it,card){
-  card.innerHTML=`<div class="ask nk">${it.ask||''}</div><div class="show">${it.show||''}</div><div class="opts">${it.opts.map((o,i)=>`<button class="opt ${o.cls||''} nk" data-i="${i}">${o.h}${o.after?'<small class="aft" hidden>'+o.after+'</small>':''}</button>`).join('')}</div><div class="fb"></div><div class="expl" hidden></div>`;
-  if(it.say)speak(it.say);
+  card.innerHTML=`<div class="ask nk">${it.ask||(it.say?'':'אֵיזֶה מִסְפָּר זֶה?')}</div><div class="show">${it.show||''}</div><div class="opts">${it.opts.map((o,i)=>`<button class="opt ${o.cls||''} nk" data-i="${i}">${o.h}${o.after?'<small class="aft" hidden>'+o.after+'</small>':''}</button>`).join('')}</div><div class="fb"></div><div class="expl" hidden></div>`;
+  if(it.say)autoSay(it.say);
   let locked=false,wrongOnce=false;
   card.querySelector('.opts').onclick=e=>{const b=e.target.closest('.opt');if(!b||locked)return;const o=it.opts[+b.dataset.i];
     if(o.v===it.ans){locked=true;b.classList.add('right');card.querySelectorAll('.aft').forEach(x=>x.hidden=false);record(it,!wrongOnce);
-      if(!wrongOnce)good().then(()=>later(nextItem,250));else{tone(true);speak(it.explSay||'').then(()=>later(nextItem,400));}}
-    else{if(wrongOnce)return;wrongOnce=true;b.classList.add('wrong');record(it,false);bad().then(()=>{const ex=card.querySelector('.expl');ex.hidden=false;ex.innerHTML='<span class="nk">'+esc(it.expl||'')+'</span>';card.querySelectorAll('.opt').forEach((x,i)=>{if(it.opts[i].v===it.ans)x.classList.add('hint');});setFb('גַּע בַּתְּשׁוּבָה הַנְּכוֹנָה 👆','bad');speak(it.explSay||'');});}};
+      if(!wrongOnce)good().then(()=>later(nextItem,250));else{tone(true);fbSay(it.explSay||'').then(()=>later(nextItem,400));}}
+    else{if(wrongOnce)return;wrongOnce=true;b.classList.add('wrong');record(it,false);bad().then(()=>{const ex=card.querySelector('.expl');ex.hidden=false;ex.innerHTML='<span class="nk">'+esc(it.expl||'')+'</span>';card.querySelectorAll('.opt').forEach((x,i)=>{if(it.opts[i].v===it.ans)x.classList.add('hint');});setFb('גַּע בַּתְּשׁוּבָה הַנְּכוֹנָה 👆','bad');fbSay(it.explSay||'');});}};
 }
 function rNum(it,card){
   card.innerHTML=`<div class="numw"><div><div class="show">${it.show}</div>${it.story&&!it.say?'<div class="row" style="margin-bottom:10px"><button class="btn sm rd">🔊 תַּקְרִיא לִי</button></div>':''}<div class="expl" hidden></div></div><div><div class="disp" id="nd"></div><div class="pad">${[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k=>`<button data-k="${k}" class="${k==='✓'?'ok':''}">${k}</button>`).join('')}${micOK()?'<button data-k="mic" style="grid-column:1/-1;background:var(--coral);color:#fff;font-size:26px">🎤 תַּגִּיד</button>':''}</div></div></div><div class="fb"></div>`;
   const pad=card.querySelector('.pad');pad.style.gridTemplateColumns='repeat(6,minmax(0,1fr))';
-  if(it.say)speak(it.say);
+  if(it.say)autoSay(it.say);
   const rb=card.querySelector('.rd');if(rb)rb.onclick=()=>speak(it.story);
   let val='',wrongOnce=false,locked=false;const nd=card.querySelector('#nd');
   const check=()=>{if(val==='')return;const ok=+val===it.ans;
     if(ok){locked=true;nd.className='disp right';record(it,!wrongOnce);if(!wrongOnce)good().then(()=>later(nextItem,250));else{tone(true);later(nextItem,900);}}
-    else{nd.className='disp wrong';if(!wrongOnce){wrongOnce=true;record(it,false);bad().then(()=>{const ex=card.querySelector('.expl');ex.hidden=false;ex.innerHTML='<span class="nk">'+esc(it.expl)+'</span><br><b style="font-size:40px">'+it.ans+'</b><br><span style="font-size:18px">עַכְשָׁו הַקְלֵד אֶת הַתְּשׁוּבָה 👇</span>';speak(it.expl);val='';nd.textContent='';nd.className='disp';});}
+    else{nd.className='disp wrong';if(!wrongOnce){wrongOnce=true;record(it,false);bad().then(()=>{const ex=card.querySelector('.expl');ex.hidden=false;ex.innerHTML='<span class="nk">'+esc(it.expl)+'</span><br><b style="font-size:40px">'+it.ans+'</b><br><span style="font-size:18px">עַכְשָׁו הַקְלֵד אֶת הַתְּשׁוּבָה 👇</span>';fbSay(it.expl);val='';nd.textContent='';nd.className='disp';});}
       else{tone(false);later(()=>{val='';nd.textContent='';nd.className='disp';},500);}}};
   pad.onclick=e=>{const b=e.target.closest('button');if(!b||locked)return;const k=b.dataset.k;
     if(k==='mic'){listen(b,trs=>{if(!trs){setFb('🎤 לֹא שָׁמַעְתִּי. אֶפְשָׁר לְהַקְלִיד','bad');return;}const n=parseNum(trs);if(n==null){setFb('לֹא הֵבַנְתִּי, נַסֵּה שׁוּב 🙂','bad');return;}val=String(n);nd.textContent=val;check();});return;}
@@ -765,11 +775,11 @@ function rNum(it,card){
 }
 function rBuild(it,card){
   card.innerHTML=`<div class="ask nk">🧩 בְּנֵה אֶת הַמִּלָּה</div><div class="show"><div class="emo">${it.pic}</div></div><div class="slots">${it.g.map(()=>'<div class="slot nk"></div>').join('')}</div><div class="tl">${it.tiles.map((t,i)=>`<button class="nk" data-i="${i}">${t}</button>`).join('')}</div><div class="fb"></div>`;
-  speak(it.say);
+  autoSay(it.say);
   let pos=0,wrongOnce=false;const slots=card.querySelectorAll('.slot');
   card.querySelector('.tl').onclick=e=>{const b=e.target.closest('button');if(!b||b.classList.contains('used'))return;const t=it.tiles[+b.dataset.i];
     if(t===it.g[pos]){b.classList.add('used');slots[pos].textContent=t;slots[pos].classList.add('f');pos++;tone(true);
-      if(pos===it.g.length){record(it,!wrongOnce);(wrongOnce?speak(it.word):good().then(()=>speak(it.word))).then(()=>later(nextItem,300));}}
+      if(pos===it.g.length){record(it,!wrongOnce);(wrongOnce?fbSay(it.word):good().then(()=>fbSay(it.word))).then(()=>later(nextItem,300));}}
     else{b.classList.remove('wrong');void b.offsetWidth;b.classList.add('wrong');tone(false);if(!wrongOnce){wrongOnce=true;record(it,false);mascotAct('sad');}
       const nb=[...card.querySelectorAll('.tl button')].find((x,i)=>!x.classList.contains('used')&&it.tiles[i]===it.g[pos]);nb&&nb.animate([{transform:'scale(1)'},{transform:'scale(1.2)'},{transform:'scale(1)'}],{duration:600,iterations:2});}};
 }
@@ -777,13 +787,13 @@ function rRead(it,card){
   const mic=micOK();
   card.innerHTML=`<div class="ask nk">🎤 קְרָא אֶת הַמִּלָּה בְּקוֹל</div><div class="show"><div class="word nk">${it.word}</div><div class="emo pic" style="visibility:hidden">${it.pic}</div></div><div class="row">${mic?'<button class="btn mic">🎤 לְחַץ וּקְרָא</button>':'<button class="btn go yes">✅ קָרָא נָכוֹן</button><button class="btn no">🔁 צָרִיךְ עֶזְרָה</button>'}<button class="btn sm hlp">💡 עֶזְרָה</button></div><p class="note" style="text-align:center">${mic?'':'מְבֻגָּר לְיַד '+esc(nm())+'? שִׁמְעוּ אוֹתוֹ קוֹרֵא וְסַמְּנוּ.'}</p><div class="fb"></div>`;
   let tries=0,helped=false;const pic=card.querySelector('.pic');
-  const win=(ok)=>{pic.style.visibility='visible';record(it,ok);(ok?good():speak(it.word)).then(()=>later(nextItem,400));};
+  const win=(ok)=>{pic.style.visibility='visible';record(it,ok);(ok?good():fbSay(it.word)).then(()=>later(nextItem,400));};
   card.querySelector('.hlp').onclick=()=>{helped=true;speak(it.word);};
   if(mic){const b=card.querySelector('.mic');b.onclick=()=>listen(b,trs=>{
       if(!trs){if(!micOK())return rRead(it,card);setFb('לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב, בְּקוֹל רָם','bad');return;}
       if(matchWord(it.word,trs))return win(!helped&&tries===0);
       tries++;if(tries===1){tone(false);mascotAct('sad');setFb('שָׁמַעְתִּי: "'+(trs[0]||'')+'". נַסֵּה שׁוּב 🙂','bad');}
-      else if(tries===2){record(it,false);setFb('הַקְשֵׁב, וְעַכְשָׁו קְרָא שׁוּב 🙂','bad');speak(it.word);}else win(false);
+      else if(tries===2){record(it,false);setFb('הַקְשֵׁב, וְעַכְשָׁו קְרָא שׁוּב 🙂','bad');fbSay(it.word);}else win(false);
     });}
   else{card.querySelector('.yes').onclick=()=>win(!helped);card.querySelector('.no').onclick=()=>{helped=true;record(it,false);speak(it.word);};}
 }
@@ -800,7 +810,7 @@ function rSent(it,card){
     if(!trs){setFb('לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב','bad');return;}
     const m=matchSentence(s.t,trs);const sp=se.querySelectorAll('span');m.forEach((ok,i)=>sp[i]&&sp[i].classList.toggle('hit',ok));m.forEach((ok,i)=>sp[i]&&sp[i].classList.toggle('miss',!ok));
     const f=m.filter(Boolean).length/m.length;
-    if(f>=.7){tone(true);mascotAct('jump');setFb('🎉 קָרָאתָ יָפֶה! עַכְשָׁו שְׁאֵלָה','ok');speak('קָרָאתָ יָפֶה!').then(()=>later(toQ,300));}
+    if(f>=.7){tone(true);mascotAct('jump');setFb('🎉 קָרָאתָ יָפֶה! עַכְשָׁו שְׁאֵלָה','ok');fbSay('קָרָאתָ יָפֶה!').then(()=>later(toQ,300));}
     else{tone(false);setFb('הַמִּלִּים הָאֲדֻמּוֹת – נַסֵּה שׁוּב, אוֹ גַּע בָּהֶן כְּדֵי לִשְׁמֹעַ','bad');}
   });}
 }
@@ -808,13 +818,13 @@ function rVoice(it,card){
   const mic=micOK();
   if(!mic)return rChoice(Object.assign({},it,{type:'choice',say:it.q,ask:'❓ '+pers(it.q),show:'',opts:shuf(it.o).map(([e,l])=>({h:e,v:l,after:l})),ans:it.o[0][1],expl:it.o[0][1],explSay:it.o[0][1],_t:it._t}),card);
   card.innerHTML=`<div class="ask nk">🎤 עֲנֵה בְּקוֹל</div><div class="sent nk" style="font-size:40px">${esc(pers(it.q))}</div><div class="row"><button class="btn mic">🎤 לְחַץ וַעֲנֵה</button><button class="btn sm ch">אֲנִי רוֹצֶה לִבְחֹר</button></div><div class="fb"></div>`;
-  speak(it.q);let tries=0;
+  autoSay(it.q);let tries=0;
   card.querySelector('.ch').onclick=()=>rChoice(Object.assign({},it,{type:'choice',say:'',ask:'❓ '+pers(it.q),show:'',opts:shuf(it.o).map(([e,l])=>({h:e,v:l,after:l})),ans:it.o[0][1],expl:it.o[0][1],explSay:it.o[0][1]}),card);
   const b=card.querySelector('.mic');b.onclick=()=>listen(b,trs=>{
     if(!trs){setFb('לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב','bad');return;}
     const all=trs.map(strip).join(' ');const ok=it.v.some(k=>all.split(' ').some(t=>wordEq(strip(k),t))||all.includes(strip(k)));
     if(ok){record(it,tries===0);good().then(()=>later(nextItem,300));}
-    else{tries++;tone(false);if(tries===1)setFb('שָׁמַעְתִּי: "'+(trs[0]||'')+'". נַסֵּה שׁוּב 🙂','bad');else{record(it,false);setFb('הַתְּשׁוּבָה: '+it.o[0][1],'bad');speak(it.o[0][1]).then(()=>later(nextItem,600));}}
+    else{tries++;tone(false);if(tries===1)setFb('שָׁמַעְתִּי: "'+(trs[0]||'')+'". נַסֵּה שׁוּב 🙂','bad');else{record(it,false);setFb('הַתְּשׁוּבָה: '+it.o[0][1],'bad');fbSay(it.o[0][1]).then(()=>later(nextItem,600));}}
   });
 }
 function endRound(){if(vidPending&&!vidOpen)setTimeout(()=>{if(vidPending&&!vidOpen)vidStart();},4000);
@@ -829,9 +839,9 @@ function endRound(){if(vidPending&&!vidOpen)setTimeout(()=>{if(vidPending&&!vidO
   const msg=sc>=.85?'וָאוּ '+nm()+'! כִּמְעַט סִבּוּב מֻשְׁלָם!':sc>=.6?'יָפֶה מְאוֹד, '+nm()+'! עוֹד קְצָת תִּרְגּוּל וְאַתָּה אַלּוּף':'כָּל הַכָּבוֹד שֶׁהִתְאַמַּצְתָּ! בּוֹא נְתַרְגֵּל עוֹד';
   const mins=Math.round((d.ms)/60000);const tired=mins>=S.settings.minutes;
   $('resCard').innerHTML=`${lion()}<div class="stars">${[0,1,2].map(i=>'<i>'+(i<stars?'⭐':'☆')+'</i>').join('')}</div><h2 class="nk" style="color:var(--ink);text-shadow:none">${esc(msg)}</h2><p class="nk" style="font-size:24px">${ok} מִתּוֹךְ ${n} נָכוֹן בַּפַּעַם הָרִאשׁוֹנָה${earned?' · 🏅 קִבַּלְתָּ כּוֹכָב בַּמַּפָּה!':''}</p>${newSt?`<p class="nk" style="font-size:26px">מַדְבֵּקָה חֲדָשָׁה לָאַלְבּוֹם: <span style="font-size:70px;vertical-align:middle;display:inline-block">${stHTML(newSt)}</span></p>`:''}${tired?'<p class="expl nk">🧃 שִׂחַקְתָּ הַיּוֹם '+mins+' דַּקּוֹת. זְמַן טוֹב לְהַפְסָקָה!</p>':''}<div class="row" style="margin-top:14px">${r.sk!=='rev'?'<button class="btn pri" id="rAgain">🔁 עוֹד סִבּוּב</button>':''}<button class="btn" id="rMap">🗺️ לַמַּפָּה</button><button class="btn go" id="rHome">🏠 הַבַּיְתָה</button></div>`;
-  show('sRes');celebrate(earned?2:sc>=.6?1:0);tone(true);speak(msg+(newSt?'. קִבַּלְתָּ מַדְבֵּקָה חֲדָשָׁה!':''));
+  show('sRes');celebrate(earned?2:sc>=.6?1:0);tone(true);fbSay(msg+(newSt?'. קִבַּלְתָּ מַדְבֵּקָה חֲדָשָׁה!':''));
   const a=$('rAgain');if(a)a.onclick=()=>r.story?storyList():startSkill(r.sk);
-  $('rMap').onclick=()=>renderMap(r.sk==='rev'?'r':r.story?'r':SK(r.sk).tr);$('rHome').onclick=()=>{const m=goHome();speak(m);};
+  $('rMap').onclick=()=>renderMap(r.sk==='rev'?'r':r.story?'r':SK(r.sk).tr);$('rHome').onclick=()=>{const m=goHome();autoSay(m);};
 }
 
 /* ============ STORIES ============ */
@@ -852,7 +862,7 @@ function openStory(st){
   if(mic){const b=$('sRead');b.onclick=()=>{if(ri>=ps.length)ri=0;mark();listen(b,trs=>{
       const fb=$('sFb');if(!trs){fb.textContent='לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב';return;}
       const m=matchSentence(st.p[ri],trs);const sp=ps[ri].querySelectorAll('span');m.forEach((ok,i)=>{if(sp[i]){sp[i].classList.toggle('hit',ok);sp[i].classList.toggle('miss',!ok);}});
-      if(m.filter(Boolean).length/m.length>=.6){tone(true);ri++;if(ri>=ps.length){fb.textContent='🎉 קָרָאתָ אֶת כָּל הַסִּפּוּר! עַכְשָׁו לַשְּׁאֵלוֹת';confetti();speak('קָרָאתָ אֶת כָּל הַסִּפּוּר! אַלּוּף!');}else{fb.textContent='יֹפִי! עַכְשָׁו הַמִּשְׁפָּט הַבָּא 👇';mark();}}
+      if(m.filter(Boolean).length/m.length>=.6){tone(true);ri++;if(ri>=ps.length){fb.textContent='🎉 קָרָאתָ אֶת כָּל הַסִּפּוּר! עַכְשָׁו לַשְּׁאֵלוֹת';confetti();fbSay('קָרָאתָ אֶת כָּל הַסִּפּוּר! אַלּוּף!');}else{fb.textContent='יֹפִי! עַכְשָׁו הַמִּשְׁפָּט הַבָּא 👇';mark();}}
       else{tone(false);fb.textContent='נַסֵּה שׁוּב אֶת הַמִּשְׁפָּט הַזֶּה, אוֹ גַּע בַּמִּלִּים הָאֲדֻמּוֹת';}
     });};}
   $('sQs').onclick=()=>{stopSpeak();playing=false;
@@ -865,10 +875,10 @@ function famImg(id){try{const d=localStorage.getItem('fam-'+id);if(d)return d;}c
 const FAMASSET={};
 FAMP.forEach(f=>{const u='private/'+f.id+'.png';fetch(u,{method:'GET'}).then(r=>{if(r.ok&&/image/.test(r.headers.get('content-type')||'image'))FAMASSET[f.id]=u;}).catch(()=>{});});
 function famList(){return FAMP.filter(f=>famImg(f.id));}
-function famPop(f){const el=document.createElement('div');el.className='fampop';el.innerHTML='<img src="'+famImg(f.id)+'" alt=""><b class="nk">'+esc(f.t)+'</b>';document.body.appendChild(el);burst();tone(true);setFb('💛 '+f.t,'ok');return speak('וָאוּ, כָּל הַכָּבוֹד! '+f.t).then(()=>{el.classList.add('out');setTimeout(()=>el.remove(),500);});}
+function famPop(f){const el=document.createElement('div');el.className='fampop';el.innerHTML='<img src="'+famImg(f.id)+'" alt=""><b class="nk">'+esc(f.t)+'</b>';document.body.appendChild(el);burst();tone(true);setFb('💛 '+f.t,'ok');return fbSay('וָאוּ, כָּל הַכָּבוֹד! '+f.t).then(()=>{el.classList.add('out');setTimeout(()=>el.remove(),500);});}
 function album(){const fam=famList();
   $('albGrid').innerHTML=fam.map(f=>'<div class="fam" data-f="'+f.id+'"><img src="'+famImg(f.id)+'" alt=""></div>').join('')+STICKERS.map(s=>S.stickers.includes(s)?'<div data-s="'+esc(s)+'">'+stHTML(s)+'</div>':'<div class="no">?</div>').join('');
-  document.querySelectorAll('.nm').forEach(e=>e.textContent=nm());show('sAlbum');speak('זֶה הָאַלְבּוֹם שֶׁלְּךָ! גַּע בַּמַּדְבֵּקוֹת וְתִרְאֶה מָה קוֹרֶה.');}
+  document.querySelectorAll('.nm').forEach(e=>e.textContent=nm());show('sAlbum');autoSay('זֶה הָאַלְבּוֹם שֶׁלְּךָ! גַּע בַּמַּדְבֵּקוֹת וְתִרְאֶה מָה קוֹרֶה.');}
 const ACTS=[
  [{transform:'translateY(0)'},{transform:'translateY(-60px) rotate(-10deg)'},{transform:'translateY(0)'},{transform:'translateY(-20px)'},{transform:'translateY(0)'}],
  [{transform:'rotate(0)'},{transform:'rotate(360deg) scale(1.2)'},{transform:'rotate(720deg)'}],
@@ -907,7 +917,7 @@ function raRender(){const st=raState();const lv=RA_LV[st.lv];const sent=RAcur.in
   const mb=$('raMic');if(mb)mb.onclick=()=>{if(RAbusy)return;listen(mb,trs=>{
     if(!trs||!trs.length||!trs.join('').trim()){$('raFb').textContent=trs===null?'הַמִּיקְרוֹפוֹן לֹא זָמִין – אֶפְשָׁר לְהַמְשִׁיךְ עִם הַכַּפְתּוֹר הַיָּרֹק':'לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב, בְּקוֹל רָם';if(trs===null)raRender();return;}
     const want=heWords(RAcur).length;const got=Math.max(...trs.map(t=>heWords(t).length));
-    if(got<Math.max(1,Math.ceil(want*0.5))){$('raFb').textContent='👂 שָׁמַעְתִּי רַק קְצָת. קְרָא שׁוּב אֶת הַכֹּל בְּקוֹל רָם!';speak(pick(['שָׁמַעְתִּי רַק קְצָת. בּוֹא נִקְרָא שׁוּב אֶת הַכֹּל, בְּקוֹל רָם!','עוֹד פַּעַם, יוֹתֵר חָזָק! אֲנִי מַקְשִׁיב']));return;}
+    if(got<Math.max(1,Math.ceil(want*0.5))){$('raFb').textContent='👂 שָׁמַעְתִּי רַק קְצָת. קְרָא שׁוּב אֶת הַכֹּל בְּקוֹל רָם!';fbSay(pick(['שָׁמַעְתִּי רַק קְצָת. בּוֹא נִקְרָא שׁוּב אֶת הַכֹּל, בְּקוֹל רָם!','עוֹד פַּעַם, יוֹתֵר חָזָק! אֲנִי מַקְשִׁיב']));return;}
     let acc;if(sent){const m=matchSentence(RAcur,trs);acc=m.filter(Boolean).length/m.length>=.6;const sp=$('raText').querySelectorAll('span');m.forEach((ok,i)=>sp[i]&&sp[i].classList.toggle('hit',ok));}else acc=matchWord(RAcur,trs);
     raDone(acc);});};}
 function raDone(acc){if(RAbusy)return;RAbusy=true;const st=raState();st.n++;const d=dayRec();d.q++;
@@ -916,10 +926,10 @@ function raDone(acc){if(RAbusy)return;RAbusy=true;const st=raState();st.n++;cons
     if(st.n%6===0){const left=STICKERS.filter(x=>!S.stickers.includes(x));if(left.length){const ns=R(left);S.stickers.push(ns);$('raFb').innerHTML='מַדְבֵּקָה חֲדָשָׁה! <span style="font-size:50px;vertical-align:middle;display:inline-block">'+stHTML(ns)+'</span>';}fireworks();}
     else if(Math.random()<.35)runner();else burst();
     const p=pick(RA_OK);if(!$('raFb').innerHTML)$('raFb').textContent='🎉 '+pers(p);save();
-    if((st.ok[st.lv]||0)>=20&&st.lv<3&&(st.ok[st.lv]%20===0)){st.lv++;save();speak(p+' עוֹלִים שָׁלָב!').then(()=>{RAbusy=false;raNext();});return;}
-    speak(p).then(()=>setTimeout(()=>{RAbusy=false;raNext();},300));}
-  else{st.weak[RAcur]=(st.weak[RAcur]||0)+1;S.coins++;save();burst();tone(true);const p=pick(RA_TRY);$('raFb').textContent='👏 '+pers(p);speak(p).then(()=>speak(RAcur)).then(()=>setTimeout(()=>{RAbusy=false;raNext();},500));}}
-function openRA(){document.body.classList.add('reading');show('sRA');$('raMascot').innerHTML=lion();RAbusy=false;speak(pick(['יַאלְלָה, בּוֹא נִקְרָא בְּקוֹל!','בּוֹא נִשְׁמַע אֵיךְ אַתָּה קוֹרֵא!','מוּכָן? קוֹרְאִים בְּקוֹל!'])).then(()=>{});raNext();}
+    if((st.ok[st.lv]||0)>=20&&st.lv<3&&(st.ok[st.lv]%20===0)){st.lv++;save();fbSay(p+' עוֹלִים שָׁלָב!').then(()=>{RAbusy=false;raNext();});return;}
+    fbSay(p).then(()=>setTimeout(()=>{RAbusy=false;raNext();},300));}
+  else{st.weak[RAcur]=(st.weak[RAcur]||0)+1;S.coins++;save();burst();tone(true);const p=pick(RA_TRY);$('raFb').textContent='👏 '+pers(p);fbSay(p).then(()=>fbSay(RAcur)).then(()=>setTimeout(()=>{RAbusy=false;raNext();},500));}}
+function openRA(){document.body.classList.add('reading');show('sRA');$('raMascot').innerHTML=lion();RAbusy=false;autoSay(pick(['יַאלְלָה, בּוֹא נִקְרָא בְּקוֹל!','בּוֹא נִשְׁמַע אֵיךְ אַתָּה קוֹרֵא!','מוּכָן? קוֹרְאִים בְּקוֹל!'])).then(()=>{});raNext();}
 
 
 /* ============ VIDEO REWARD ============ */
@@ -953,9 +963,9 @@ window.addEventListener('message',e=>{if(!vidOpen||!/youtube/.test(e.origin))ret
     if(d.info.playerState===0){S.vidPos[vidCur]=0;vidNext();vidClose(false,true);}}
   if(d&&d.event==='onError'){vidClose(false);vidFallback();}});
 function vidClose(ok,ended){clearInterval(vidTimer);if(vidCur&&!ended&&vidGot){S.vidPos[vidCur]=Math.max(0,vidT-3);S.vidSess=S.vidSess||{};S.vidSess[vidCur]=(S.vidSess[vidCur]||0)+1;if(S.vidSess[vidCur]>=4)vidNext();}$('vidFrame').innerHTML='';$('vidBox').hidden=true;vidOpen=false;vidReset();
-  if(ok||ended)speak(pick(['יַאלְלָה, חוֹזְרִים לְשַׂחֵק! עוֹד קְצָת וְיֵשׁ עוֹד סֶרֶט','הַסֶּרֶט יַמְשִׁיךְ בַּפַּעַם הַבָּאָה! בּוֹא נַמְשִׁיךְ','אֵיזֶה כֵּיף! מַמְשִׁיכִים לִלְמֹד']));
+  if(ok||ended)autoSay(pick(['יַאלְלָה, חוֹזְרִים לְשַׂחֵק! עוֹד קְצָת וְיֵשׁ עוֹד סֶרֶט','הַסֶּרֶט יַמְשִׁיךְ בַּפַּעַם הַבָּאָה! בּוֹא נַמְשִׁיךְ','אֵיזֶה כֵּיף! מַמְשִׁיכִים לִלְמֹד']));
   resumeAfterVid();}
-function vidFallback(){celebrate(2);const left=STICKERS.filter(x=>!S.stickers.includes(x));if(left.length){S.stickers.push(R(left));}speak('הַסֶּרֶט לֹא נִפְתַּח עַכְשָׁו, אָז קִבַּלְתָּ מַדְבֵּקָה בְּמַתָּנָה!');vidReset();resumeAfterVid();}
+function vidFallback(){celebrate(2);const left=STICKERS.filter(x=>!S.stickers.includes(x));if(left.length){S.stickers.push(R(left));}autoSay('הַסֶּרֶט לֹא נִפְתַּח עַכְשָׁו, אָז קִבַּלְתָּ מַדְבֵּקָה בְּמַתָּנָה!');vidReset();resumeAfterVid();}
 function vidReset(){vidLeft=vset().every;S.vidLeft=vidLeft;save();}
 let vidResume=null;function resumeAfterVid(){const f=vidResume;vidResume=null;if(f)setTimeout(f,400);}
 setInterval(vidTick,1000);
@@ -1060,15 +1070,15 @@ function fullBtn(){const can=!!(document.documentElement.requestFullscreen||docu
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fullBtn));
 $('hFull').onclick=goFull;
 // any touch anywhere goes back to full screen
-['click','touchend'].forEach(ev=>document.addEventListener(ev,()=>{if(S.settings.autoFull!==false&&!isFull())goFull();},true));
+['click','touchend'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('.mic,[data-k=mic],#raMic'))return;if(S.settings.autoFull!==false&&!isFull())goFull();},true));
 let installEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;});
-$('startBtn').onclick=()=>{goFull();setTimeout(fullBtn,800);if(!S.name){const v=$('nameIn').value.trim();if(!v){$('nameIn').focus();return;}S.name=v;save();}$('start').remove();tone(true);const first=!S.introDone;const m=goHome();speakBtn($('homeSay'),first?m+' '+INTRO():m);if(first){S.introDone=true;save();}};
+$('startBtn').onclick=()=>{goFull();setTimeout(fullBtn,800);if(!S.name){const v=$('nameIn').value.trim();if(!v){$('nameIn').focus();return;}S.name=v;save();}$('start').remove();tone(true);const first=!S.introDone;const m=goHome();autoSay(first?m+' '+INTRO():m);if(first){S.introDone=true;save();}};
 // tap any instruction line to hear it
-document.addEventListener('click',e=>{const a=e.target.closest('.ask,.note,#sMap h2,.node .nm');if(!a||e.target.closest('button:not(.tile)'))return;if(a.closest('.tile')){e.stopPropagation();e.preventDefault();}const t=a.textContent.replace(/[^\u0590-\u05FF0-9 ,.?!'"-]/g,' ').trim();if(t)speak(t);},true);
-$('hHome').onclick=()=>{RD=null;const m=goHome();speak(m);};
+document.addEventListener('click',e=>{const c=RD&&RD.cur;if(c&&(e.target.closest('#pCard .ask')||(c.say&&e.target.closest('#pCard .show')&&!e.target.closest('button,.nl,.sent,.note'))))return $('pSay').click();const a=e.target.closest('.ask,.note,#sMap h2,.node .nm');if(!a||e.target.closest('button:not(.tile)'))return;if(a.closest('.tile')){e.stopPropagation();e.preventDefault();}const t=a.textContent.replace(/[^\u0590-\u05FF0-9 ,.?!'"-]/g,' ').trim();if(t)speak(t);},true);
+$('hHome').onclick=()=>{RD=null;const m=goHome();autoSay(m);};
 $('hParent').onclick=openGate;
-$('goRead').onclick=()=>{renderMap('r');speak('אִי הַקְּרִיאָה! בְּחַר שָׁלָב');};
-$('goMath').onclick=()=>{renderMap('m');speak('אִי הַחֶשְׁבּוֹן! בְּחַר שָׁלָב');};
+$('goRead').onclick=()=>{renderMap('r');autoSay('אִי הַקְּרִיאָה! בְּחַר שָׁלָב');};
+$('goMath').onclick=()=>{renderMap('m');autoSay('אִי הַחֶשְׁבּוֹן! בְּחַר שָׁלָב');};
 $('goAlbum').onclick=album;
 $('goRA').onclick=openRA;
 $('raBack').onclick=()=>{stopSpeak();RAbusy=false;goHome();};

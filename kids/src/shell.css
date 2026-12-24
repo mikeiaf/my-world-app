@@ -97,3 +97,4 @@ body.k-shell>header,body.k-shell>main{display:none}
 .p-dev{border-top:1px solid #e2e7ee;padding:8px 0 14px}.p-dev:first-of-type{border-top:0}.p-dev .p-row{border:0}
 .p-code{font-size:44px;font-weight:800;text-align:center;letter-spacing:2px;color:#012440}
 .p-login{text-align:center;margin-top:8vh;padding:28px 20px}.p-login img{border-radius:26px;margin-bottom:14px}.p-login h2{font-size:24px}
+.k-hear{border:0;background:#fff;border-radius:50%;width:52px;height:52px;font-size:24px;vertical-align:middle;box-shadow:0 3px 0 rgba(0,0,0,.1);cursor:pointer}
