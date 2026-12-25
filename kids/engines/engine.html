@@ -33,16 +33,8 @@ main{max-width:1100px;margin:0 auto;padding:0 16px 40px}
 .hero .bub:after{content:"";position:absolute;right:-18px;top:40%;border:12px solid transparent;border-left-color:#fff}
 .mascot{width:100%;max-width:260px;margin:auto;display:block;filter:drop-shadow(0 8px 0 rgba(0,0,0,.1))}
 .mascot.jump{animation:jump .6s ease}
-.kick .klids{transform-box:fill-box;transform-origin:center;transform:scaleY(0);animation:blink 4.2s infinite}
-@keyframes blink{0%,92%,100%{transform:scaleY(0)}95%{transform:scaleY(1)}}
-.kick .karmR{transform-origin:142px 140px;animation:wave 3.5s ease-in-out infinite}
-@keyframes wave{0%,60%,100%{transform:rotate(0)}68%{transform:rotate(-16deg)}76%{transform:rotate(10deg)}84%{transform:rotate(-16deg)}92%{transform:rotate(6deg)}}
-.kick .kmouth{display:none}.speaking .kick .kmouth{display:block;transform-box:fill-box;transform-origin:center;animation:talk .28s ease-in-out infinite alternate}.speaking .kick .ksmile{display:none}
-@keyframes talk{from{transform:scaleY(.3)}to{transform:scaleY(1.1)}}
-.kick.jump .kball{animation:kickb .8s ease-out}@keyframes kickb{0%{transform:translate(0,0)}40%{transform:translate(-30px,-80px) rotate(-200deg)}100%{transform:translate(0,0) rotate(-360deg)}}
-.kick.jump .karmL{transform-origin:58px 140px;animation:wave .6s}
-.reading .kick .karmR{animation:none}
-@media (prefers-reduced-motion: reduce){.kick *{animation:none!important}}.mascot.sad{animation:tilt .7s ease}
+.mascot.pic{max-width:230px;aspect-ratio:1;border-radius:50%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}.mascot.ball{text-align:center;font-size:96px;line-height:1.2}
+@media (prefers-reduced-motion: reduce){.mascot{animation:none!important}}.mascot.sad{animation:tilt .7s ease}
 @keyframes jump{30%{transform:translateY(-26px) rotate(-6deg)}60%{transform:translateY(0)}80%{transform:translateY(-8px)}}
 @keyframes tilt{30%{transform:rotate(-10deg)}60%{transform:rotate(8deg)}}
 .road{margin:0 0 18px;padding:14px 18px}
@@ -137,7 +129,7 @@ h2{font-size:34px;margin:6px 0 14px;line-height:1.1;color:#fff;text-shadow:0 3px
 .disp.right{border-color:var(--ok);background:#d8fbe5}.disp.wrong{border-color:var(--coral);background:#ffe5e5}
 .numw{display:grid;gap:12px}@media(min-width:820px){.numw{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center}.numw .pad{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 .say{background:var(--sun);border-radius:50%;width:64px;height:64px;font-size:32px;flex:none;box-shadow:0 5px 0 rgba(0,0,0,.12);display:inline-flex;align-items:center;justify-content:center}
-.say.on{animation:pulse 1s infinite}
+.say.on{animation:pulse 1s infinite}.saying{background:#ff6b6b!important;color:#fff}.ask.saying,.note.saying,h2.saying,.nm.saying{background:none!important;color:inherit}.ask.saying:before{content:'⏹'!important;background:#ff6b6b!important}
 .ask,.bub,.note,.sp-t{cursor:pointer}
 .fampop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.2);z-index:55;background:#fff;border-radius:32px;padding:18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:fpin .5s forwards}.fampop img{width:min(260px,55vw);height:min(260px,55vw);object-fit:contain;border-radius:24px;display:block}.fampop b{font-size:32px;display:block;margin-top:8px}.fampop.out{animation:fpout .4s forwards}
 @keyframes fpin{to{transform:translate(-50%,-50%) scale(1)}}@keyframes fpout{to{transform:translate(-50%,-50%) scale(0);opacity:0}}
@@ -567,7 +559,17 @@ function natSpeak(text){return new Promise(res=>{const id='u'+(++natN);natCb[id]
 let speakId=0;
 /* pronunciation fixes for TTS only (kamatz katan etc.) */
 function sayFix(t){return t.replace(/כָּל/g,'כּוֹל').replace(/\bכל הכבוד/g,'כּוֹל הכבוד').replace(/חׇכְמָה/g,'חוֹכְמָה');}
-function speak(text){if(!text)return Promise.resolve();const pr=speak0(text);document.body.classList.add('speaking');const me=++spkTok;pr.then(()=>{if(me===spkTok)document.body.classList.remove('speaking');},()=>{if(me===spkTok)document.body.classList.remove('speaking');});return pr;}
+function speak(text){if(!text)return Promise.resolve();const pr=speak0(text),me=++spkTok;document.body.classList.add('speaking');spkMark(spkPend);const end=()=>{if(me===spkTok)spkOff();};pr.then(end,end);return pr;}
+/* A second press on the speaker that is talking stops it at once, and the speaker shows a stop sign while it talks. */
+const SPK_SEL='#homeSay,#pSay,.rd,.lst,#sListen,#raHear,#stTest,.k-say,[data-a=hello],.ask,.note,#sMap h2,.node .nm';
+let spkPend=null,spkEl=null;
+const spkIcon=(el,a,b)=>{for(const n of el.childNodes)if(n.nodeType===3&&n.data.includes(a)){n.data=n.data.replace(a,b);break;}};
+function spkMark(el){if(spkEl===el)return;if(spkEl){spkEl.classList.remove('saying');spkIcon(spkEl,'⏹','🔊');}spkEl=el;if(el){el.classList.add('saying');spkIcon(el,'🔊','⏹');}
+  document.querySelectorAll('#pCard .ask').forEach(a=>a.classList.toggle('saying',!!el&&(el===a||el.id==='pSay')));}
+function spkOff(){spkTok++;document.body.classList.remove('speaking');spkMark(null);}
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest(SPK_SEL);
+  if(el&&el===spkEl&&document.body.classList.contains('speaking')){spkPend=null;stopSpeak();if(el.id!=='sListen'){e.preventDefault();e.stopImmediatePropagation();}return;}
+  spkPend=el||null;},true);
 let spkTok=0;
 /* The app talks only when a speaker button is pressed. autoSay marks lines that used to start by themselves;
    fbSay is the short reaction to the child's own answer, which the parent can turn off. */
@@ -597,9 +599,9 @@ function vNum(s){const n=+s,K=VOICE.k;if(K['~'+n])return [K['~'+n]];if(n<100||n>
 function vPlan(t){const W=vTok(t),out=[];if(!W.length)return null;for(let i=0;i<W.length;){let n=Math.min(16,W.length-i),x=null;for(;n;n--)if((x=vFind(W.slice(i,i+n))))break;
     if(x)out.push(x);else if(/^\d/.test(W[i])&&(x=vNum(W[i]))){out.push(...x);n=1;}else return null;i+=n;}return out;}
 /* one line: a private recording, or a whole public one, or put together from parts */
-function linePlan(u){const w=CLIPS&&CLIPS[clipKey(u)];if(w)return [w];if(!VOICE)return null;const p=vPlan(u);if(p)return p;
+function linePlan(u){const o=VOICE&&vFind(vTok(u));if(o)return [o];const w=CLIPS&&CLIPS[clipKey(u)];if(w)return [w];if(!VOICE)return null;const p=vPlan(u);if(p)return p;
   for(const n of [nm(),nick()].concat(window.KIDS_NAMES||[])){const x=n&&u.replace(new RegExp('[ ,]*'+n.replace(/[^\u0590-\u05FF ]/g,'.')+'(?=\\s*([,.!?:]|$))','g'),'');if(x&&x!==u&&/[א-ת]/.test(x)){const q=vPlan(x);if(q)return q;}}return null;}
-function clipPlan(text){if(!CLIPS&&!VOICE)return null;const w=CLIPS&&CLIPS[clipKey(text)];if(w)return [w];if(VOICE){const x=vPlan(text);if(x)return x;}
+function clipPlan(text){if(!CLIPS&&!VOICE)return null;const o=VOICE&&vFind(vTok(text));if(o)return [o];const w=CLIPS&&CLIPS[clipKey(text)];if(w)return [w];if(VOICE){const x=vPlan(text);if(x)return x;}
   const us=text.split(/(?<=[.!?:])\s+/).map(x=>x.trim()).filter(x=>/[א-ת\d]/.test(x)),fs=us.map(linePlan);return fs.length&&fs.every(Boolean)?fs.flat():null;}
 async function playClips(fs,id){const urls=[];try{const as=await Promise.all(fs.map(async f=>{let u='private/voice/'+f;if(Array.isArray(f)){u=URL.createObjectURL(await vPart(f));urls.push(u);}const a=new Audio();a.preload='auto';a.src=u;return a;}));
     for(const a of as){if(id!==speakId)break;clipAudio=a;a.playbackRate=Math.min(1,Math.max(.8,(S.settings.rate||.9)+.1));await new Promise(res=>{a.onended=a.onerror=a.onpause=res;a.play().catch(res);});}}finally{urls.forEach(u=>URL.revokeObjectURL(u));}}
@@ -608,7 +610,7 @@ function ttsSpeak(text,id){text=sayFix(text);
   if(TTS&&!S.settings.webVoice)return TTS.speak(text,{language:'he',rate:Math.max(.7,S.settings.rate)}).catch(e=>{if(id===speakId&&e&&e.code!=='busy'&&e.code!=='viewer_stopped')return webSpeak(text);});
   if(NAT&&NAT.ttsOk())return natSpeak(text);
   return webSpeak(text);}
-function stopSpeak(){if(clipAudio){try{clipAudio.pause();}catch(e){}clipAudio=null;}speakId++;try{NAT&&NAT.stopSpeak();}catch(e){}try{TTS&&TTS.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}}
+function stopSpeak(){spkOff();if(clipAudio){try{clipAudio.pause();}catch(e){}clipAudio=null;}speakId++;try{NAT&&NAT.stopSpeak();}catch(e){}try{TTS&&TTS.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}}
 function tone(ok){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;const notes=ok?[660,880,1100]:[330,260];notes.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.1);g.gain.linearRampToValueAtTime(.15,t+i*.1+.02);g.gain.exponentialRampToValueAtTime(.001,t+i*.1+.25);o.connect(g).connect(AC.destination);o.start(t+i*.1);o.stop(t+i*.1+.3);});}catch(e){}}
 let LOCAL_SR=false;/* SR.available() check removed: it crashes some Chromium builds at load */
 const micOK=()=>S.settings.mic&&(NAT?!micBroken&&NAT.micAvailable():(DICT||(SR&&!micBroken)));
@@ -646,29 +648,17 @@ function listen(btn,cb){
 
 /* ============ UI ============ */
 const $=id=>document.getElementById(id);
-function lion(mood){return (S.settings&&S.settings.mascot==='lion')?lionSvg(mood):kicker();}
-function kicker(){return `<svg class="mascot kick" viewBox="0 0 200 200" aria-label="${MN()}">
-<defs><pattern id="kst" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="8" height="16" fill="#74c0fc"/><rect x="8" width="8" height="16" fill="#fff"/></pattern></defs>
-<g class="kbody"><path d="M52 200 L56 150 Q60 126 100 124 Q140 126 144 150 L148 200Z" fill="url(#kst)" stroke="#1c7ed6" stroke-width="3"/><text x="100" y="178" text-anchor="middle" font-size="34" font-weight="800" fill="#1d2b3a" font-family="Arial">10</text>
-<path d="M86 124 L100 140 L114 124" fill="none" stroke="#1c7ed6" stroke-width="4"/>
-<g class="karmL"><path d="M58 140 Q36 160 40 190" stroke="#f1c27d" stroke-width="15" fill="none" stroke-linecap="round"/></g>
-<g class="karmR"><path d="M142 140 Q166 118 168 88" stroke="#f1c27d" stroke-width="15" fill="none" stroke-linecap="round"/><circle cx="168" cy="84" r="11" fill="#f1c27d"/></g>
-<rect x="90" y="104" width="20" height="22" fill="#e8b46b"/>
-<circle cx="100" cy="68" r="44" fill="#f1c27d"/><circle cx="57" cy="72" r="8" fill="#e8b46b"/><circle cx="143" cy="72" r="8" fill="#e8b46b"/>
-<path d="M56 62 Q54 20 100 20 Q148 20 144 62 Q136 40 118 44 Q100 30 84 42 Q66 38 56 62Z" fill="#5a3415"/>
-<g class="keyes"><ellipse cx="82" cy="70" rx="7" ry="9" fill="#fff"/><ellipse cx="118" cy="70" rx="7" ry="9" fill="#fff"/><circle cx="83" cy="72" r="4.5" fill="#3b2a1a"/><circle cx="119" cy="72" r="4.5" fill="#3b2a1a"/><circle cx="84.5" cy="70" r="1.5" fill="#fff"/><circle cx="120.5" cy="70" r="1.5" fill="#fff"/></g>
-<g class="klids"><rect x="73" y="60" width="18" height="20" rx="8" fill="#f1c27d"/><rect x="109" y="60" width="18" height="20" rx="8" fill="#f1c27d"/></g>
-<path d="M72 56 Q82 51 91 56 M109 56 Q118 51 128 56" stroke="#5a3415" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-<circle cx="70" cy="88" r="6" fill="#ff9f9f" opacity=".5"/><circle cx="130" cy="88" r="6" fill="#ff9f9f" opacity=".5"/>
-<path class="ksmile" d="M86 92 Q100 104 114 92" stroke="#8a3b1b" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse class="kmouth" cx="100" cy="96" rx="9" ry="6" fill="#8a3b1b"/></g>
-<g class="kball"><circle cx="30" cy="182" r="16" fill="#fff" stroke="#1d2b3a" stroke-width="2.5"/><polygon points="30,174 37,179 34,187 26,187 23,179" fill="#1d2b3a"/></g></svg>`;}
-function lionSvg(mood){return `<svg class="mascot" viewBox="0 0 200 200" aria-label="אֲרִי הָאַרְיֵה"><g fill="#f28c28">${Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2;return `<circle cx="${100+Math.cos(a)*62}" cy="${96+Math.sin(a)*62}" r="26"/>`}).join('')}<circle cx="100" cy="96" r="68"/></g><circle cx="52" cy="52" r="16" fill="#ffd166"/><circle cx="148" cy="52" r="16" fill="#ffd166"/><circle cx="52" cy="52" r="8" fill="#f7a5a5"/><circle cx="148" cy="52" r="8" fill="#f7a5a5"/><circle cx="100" cy="102" r="52" fill="#ffd166"/><ellipse cx="100" cy="124" rx="30" ry="22" fill="#fff1c9"/>${mood==='sad'?'<path d="M70 88q8-6 16 0M114 88q8-6 16 0" stroke="#2b2b2b" stroke-width="5" fill="none" stroke-linecap="round"/>':'<ellipse cx="78" cy="88" rx="8" ry="11" fill="#2b2b2b"/><ellipse cx="122" cy="88" rx="8" ry="11" fill="#2b2b2b"/><circle cx="81" cy="84" r="3" fill="#fff"/><circle cx="125" cy="84" r="3" fill="#fff"/>'}<path d="M90 110h20l-10 10z" fill="#7a3e1d" stroke="#7a3e1d" stroke-width="4" stroke-linejoin="round"/>${mood==='sad'?'<path d="M86 138q14-8 28 0" stroke="#7a3e1d" stroke-width="5" fill="none" stroke-linecap="round"/>':'<path d="M84 128q16 18 32 0" stroke="#7a3e1d" stroke-width="5" fill="#e45b5b" stroke-linecap="round"/>'}<circle cx="64" cy="114" r="9" fill="#ffb3a7" opacity=".7"/><circle cx="136" cy="114" r="9" fill="#ffb3a7" opacity=".7"/></svg>`;}
+/* the picture of the child and the two players comes from the private family file; without it there is only a ball */
+let homePic=false;
+function lion(){return homePic?'<img class="mascot pic" src="private/home.png" alt="">':'<div class="mascot ball" aria-hidden="true">⚽</div>';}
 function mascotAct(cls){const m=document.querySelector('#playMascot .mascot');if(!m)return;m.classList.remove('jump','sad');void m.offsetWidth;m.classList.add(cls);}
-function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);}
+/* leaving a screen, or the app, always stops the voice */
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();});addEventListener('pagehide',()=>stopSpeak());
+function show(id){const on=document.querySelector('.scr.on');if(!on||on.id!==id)stopSpeak();document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);}
 function confetti(){const c=$('conf');const cols=['#ffd23f','#ff6b6b','#4cc3f5','#7ed957','#b78cff'];let h='';for(let i=0;i<70;i++)h+=`<i style="left:${Math.random()*100}%;background:${cols[i%5]};animation-delay:${Math.random()*.6}s;animation-duration:${1.8+Math.random()*1.4}s"></i>`;c.innerHTML=h;setTimeout(()=>c.innerHTML='',3500);}
 const PRAISE=['וַאי, אֵין עָלֶיךָ!','כָּל הַכָּבוֹד!','אַתָּה מַמָּשׁ אַלּוּף!','יֵשׁ! בְּדִיּוּק!','מְצֻיָּן!','וָאוּ, אֵיזֶה תּוֹתָח!','נָכוֹן מְאוֹד!','אַלּוּף הָעוֹלָם!','יָפֶה מְאוֹד!','בּוּל!','אַתָּה גָּאוֹן!','סוּפֶּר!','מַדְהִים!','כָּכָה עוֹשִׂים אֶת זֶה!','הִצְלַחְתָּ!','אַתָּה מֶלֶךְ!','וַאי וַאי וַאי, אֵיזֶה יֹפִי!','גְּאוֹנִי!','אַתָּה פָּשׁוּט מְעֻלֶּה!','בְּרָבוֹ!','כָּל הַכָּבוֹד, {K}!','אֵין עָלֶיךָ, {K}!','{K}, אַתָּה אַלּוּף!','וַאי {K}, אֵיזֶה תּוֹתָח!'];
 const OOPS=['יֹפִי שֶׁנִּסִּיתָ! הִנֵּה הַתְּשׁוּבָה','כִּמְעַט! בּוֹא נִרְאֶה יַחַד','לֹא נוֹרָא, נְנַסֶּה שׁוּב','קָרוֹב מְאוֹד! תִּסְתַּכֵּל כָּאן','אֵין בְּעָיָה, לוֹמְדִים יַחַד','זֶה הָיָה קָשֶׁה! הִנֵּה הַתְּשׁוּבָה','נִסָּיוֹן יָפֶה! בּוֹא נִרְאֶה','הַכֹּל בְּסֵדֶר, מְנַסִּים שׁוּב'];
-const GREET_A=['הַיי {K}, זֶה אֲנִי, {M}!','הַיי גֶּבֶר! זֶה אֲנִי, {M}!','מָה קוֹרֶה, {K}? זֶה {M}!','שָׁלוֹם {K}! זֶה אֲנִי, {M}!','מָה שְׁלוֹמְךָ, {K}? {M} כָּאן!','אַהֲלָן {K}! {M} פֹּה!'];
+const GREET_A=['מַה הַמַּצָּב, גֶּבֶר?'];
 const GREET_B=['בּוֹא נַתְחִיל לְשַׂחֵק!','בּוֹא נַתְחִיל לִלְמֹד!','בּוֹא נִתְקַדֵּם עוֹד שָׁלָב!','מוּכָן לְהַרְפַּתְקָה?','הִתְגַּעְגַּעְתִּי אֵלֶיךָ! יַאלְלָה מַתְחִילִים!','הַיּוֹם נִהְיֶה אַלּוּפִים!'];
 const GREET=['_'];
 const COUNTL=['יַאלְלָה, בּוֹא נִרְאֶה כַּמָּה יֵשׁ','כַּמָּה יֵשׁ פֹּה?','בּוֹא נִסְפֹּר יַחַד','נוּ, כַּמָּה רוֹאִים?','אֵיךְ אַתָּה תִּסְפֹּר אֶת זֶה?'];
@@ -694,8 +684,7 @@ const INTRO=()=>'בַּמָּסָךְ הַזֶּה יֵשׁ אַרְבָּעָה
 function speakBtn(b,t){b.classList.add('on');speak(t).finally(()=>b.classList.remove('on'));}
 function goHome(){document.body.classList.remove('reading');stopSpeak();refresh();show('sHome');$('homeMascot').innerHTML=lion();
   let msg;
-  if(!S.introDone){const h=new Date().getHours();const g=h<12?'בֹּקֶר טוֹב':h<18?'שָׁלוֹם':'עֶרֶב טוֹב';msg=g+', {K}! '+(S.settings.mascot==='lion'?'אֲנִי אֲרִי הָאַרְיֵה.':'זֶה אֲנִי, {M}, הַכַּדּוּרַגְלָן!')+' בּוֹא נִלְמַד וּנְשַׂחֵק!';}
-  else msg=pick(GREET_A)+' '+pick(GREET_B);
+  msg=pick(GREET_A)+' '+pick(GREET_B);
   $('homeBub').textContent=pers(msg);return msg;}
 
 function renderMap(tr){
@@ -729,7 +718,7 @@ function beginRound(r){
   $('pCard').innerHTML='<div class="show"><div class="emo">⚽</div><h2 class="nk" style="color:var(--ink);text-shadow:none">'+esc(pers(r.title||''))+'</h2></div>';
 }
 function dotsHTML(){let h='';for(let i=0;i<RD.n;i++)h+='<i class="'+(i<RD.res.length?(RD.res[i]?'ok':'no'):i===RD.res.length?'now':'')+'"></i>';return h;}
-function nextItem(){
+function nextItem(){stopSpeak();
   if(!RD)return;
   if(!RD.q.length)return endRound();
   if(vidPending&&!vidOpen){vidResume=nextItem;RD.cur=null;vidStart();return;}
@@ -881,7 +870,7 @@ function openStory(st){
   const ps=[...$('stCard').querySelectorAll('.story p')];
   $('stCard').querySelector('.story').onclick=e=>{const w=e.target.closest('span');if(w)speak(w.textContent);};
   let playing=false;
-  $('sListen').onclick=async()=>{if(playing){playing=false;stopSpeak();ps.forEach(p=>p.classList.remove('now'));return;}playing=true;for(let i=0;i<ps.length&&playing;i++){ps.forEach(p=>p.classList.remove('now'));ps[i].classList.add('now');await speak(st.p[i]);}ps.forEach(p=>p.classList.remove('now'));playing=false;};
+  $('sListen').onclick=async()=>{if(playing){playing=false;stopSpeak();ps.forEach(p=>p.classList.remove('now'));return;}playing=true;for(let i=0;i<ps.length&&playing;i++){ps.forEach(p=>p.classList.remove('now'));ps[i].classList.add('now');const pr=speak(st.p[i]),id=speakId;await pr;if(id!==speakId)break;}ps.forEach(p=>p.classList.remove('now'));playing=false;};
   let ri=0;
   const mark=()=>{ps.forEach((p,i)=>p.classList.toggle('now',i===ri));if(ps[ri])ps[ri].scrollIntoView({block:'center',behavior:'smooth'});};
   if(mic){const b=$('sRead');b.onclick=()=>{if(ri>=ps.length)ri=0;mark();listen(b,trs=>{
@@ -925,7 +914,7 @@ const RA_TRY=['וָאוּ, אֵיזוֹ קְרִיאָה! כָּכָה קוֹר�
 const heWords=t=>(t||'').split(/\s+/).filter(w=>/[\u05D0-\u05EA]/.test(w));
 function raState(){return S.ra||(S.ra={lv:0,ok:{},n:0,weak:{},hist:[]});}
 let RAcur=null,RAbusy=false;
-function raNext(){if(vidPending&&!vidOpen&&$('sRA').classList.contains('on')){vidResume=raNext;vidStart();return;}const st=raState();const lv=RA_LV[st.lv];const pool=RA[lv.k].concat(lv.k==='s'?[]:[]);
+function raNext(){stopSpeak();if(vidPending&&!vidOpen&&$('sRA').classList.contains('on')){vidResume=raNext;vidStart();return;}const st=raState();const lv=RA_LV[st.lv];const pool=RA[lv.k].concat(lv.k==='s'?[]:[]);
   const weak=Object.keys(st.weak).filter(x=>st.weak[x]>0);let it;
   if(weak.length&&Math.random()<.25)it=R(weak);else{let g=0;do{it=R(pool);}while(st.hist.includes(it)&&g++<20);}
   st.hist.push(it);if(st.hist.length>12)st.hist.shift();RAcur=it;raRender();}
@@ -994,7 +983,7 @@ function vidFallback(){celebrate(2);const left=STICKERS.filter(x=>!S.stickers.in
 function vidReset(){vidLeft=vset().every;S.vidLeft=vidLeft;save();}
 let vidResume=null;function resumeAfterVid(){const f=vidResume;vidResume=null;if(f)setTimeout(f,400);}
 setInterval(vidTick,1000);
-fetch('private/home.png').then(r=>{if(r.ok&&/image/.test(r.headers.get('content-type')||'image')){const b=$('hHome');b.innerHTML='<img src="private/home.png" alt="">';b.classList.add('himg');}}).catch(()=>{});
+fetch('private/home.png').then(r=>{if(r.ok&&/image/.test(r.headers.get('content-type')||'image')){const b=$('hHome');b.innerHTML='<img src="private/home.png" alt="">';b.classList.add('himg');homePic=true;document.querySelectorAll('.mascot').forEach(m=>{m.outerHTML=lion();});}}).catch(()=>{});
 
 /* ============ CELEBRATIONS ============ */
 function burst(){const c=$('conf');const cols=['#ffd23f','#ff6b6b','#4cc3f5','#7ed957','#b78cff'];let h='';for(let i=0;i<26;i++){const a=Math.random()*Math.PI*2,r=80+Math.random()*120;h+=`<b style="left:50%;top:45%;background:${cols[i%5]};--x:${Math.cos(a)*r}px;--y:${Math.sin(a)*r}px"></b>`;}c.insertAdjacentHTML('beforeend',h);setTimeout(()=>c.querySelectorAll('b').forEach(x=>x.remove()),1200);}
@@ -1009,7 +998,7 @@ function celebrate(level){if(matchMedia('(prefers-reduced-motion: reduce)').matc
 /* ============ PARENT ============ */
 let gateA=0,gateV='';
 const pinCode=()=>S.pin||window.PARENT_PIN||null;
-function openGate(){gateV='';if(pinCode()){gateA=null;$('gateT').textContent='אזור הורים. הקישו את הקוד:';$('gateQ').textContent='🔒';}else{const a=RI(6,9),b=RI(6,9);gateA=a*b;$('gateT').textContent='אזור הורים. כדי להיכנס, פתרו:';$('gateQ').textContent=a+' × '+b+' =';}$('gateD').textContent='';$('gate').classList.add('on');}
+function openGate(){stopSpeak();gateV='';if(pinCode()){gateA=null;$('gateT').textContent='אזור הורים. הקישו את הקוד:';$('gateQ').textContent='🔒';}else{const a=RI(6,9),b=RI(6,9);gateA=a*b;$('gateT').textContent='אזור הורים. כדי להיכנס, פתרו:';$('gateQ').textContent=a+' × '+b+' =';}$('gateD').textContent='';$('gate').classList.add('on');}
 $('gatePad').innerHTML=[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k=>`<button data-k="${k}" class="${k==='✓'?'ok':''}">${k}</button>`).join('');$('gatePad').style.gridTemplateColumns='repeat(3,minmax(0,1fr))';
 $('gatePad').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(k==='⌫')gateV=gateV.slice(0,-1);else if(k==='✓'){if(gateA===null?gateV===String(pinCode()):+gateV===gateA){$('gate').classList.remove('on');parent();}else{gateV='';$('gateD').className='disp wrong';setTimeout(()=>$('gateD').className='disp',500);}}else if(gateV.length<(gateA===null?8:3))gateV+=k;$('gateD').textContent=gateA===null?'•'.repeat(gateV.length):gateV;};
 $('gateX').onclick=()=>$('gate').classList.remove('on');
@@ -1052,7 +1041,6 @@ function parent(){
   <p class="note">קישורי יוטיוב, קישור בכל שורה (אפשר למחוק או להוסיף). הסרט ממשיך מהמקום שבו נעצר; אחרי שהוא נגמר, או אחרי 4 צפיות, עוברים לסרט אקראי אחר. הסרטים מתנגנים בלי חיפוש ובלי סרטונים מוצעים.</p>
   <textarea id="stVids" rows="4" style="width:100%;font-size:15px;direction:ltr;border-radius:12px;border:2px solid #cfe0ec;padding:8px">${vidList().map(i=>'https://youtu.be/'+i).join('\n')}</textarea>
   <div class="row" style="justify-content:flex-start"><button class="btn sm" id="stVSave">💾 שמירת הסרטונים</button><button class="btn sm" id="stVTry">▶️ לנסות עכשיו</button></div>
-  <label>הדמות המדברת<select id="stMas"><option value="kick">${MN()} הכדורגלן</option><option value="lion" ${S.settings.mascot==='lion'?'selected':''}>אֲרִי האריה</option></select></label>
   <label>לפתוח את כל השלבים<select id="stAll"><option value="0">לא, לפי ההתקדמות</option><option value="1" ${S.settings.unlockAll?'selected':''}>כן</option></select></label>
   <p class="note">מצב המיקרופון כרגע: ${micName()}. ${voices.length||TTS?'':'לא נמצא קול עברי במכשיר. בהגדרות המכשיר אפשר להוריד קול עברי (Text-to-Speech).'}</p>
   <div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" id="stInstall">📲 התקנה כאפליקציה</button><button class="btn sm" id="stFull">⛶ מסך מלא</button><button class="btn sm" id="stTest">🔊 בדיקת קול</button><button class="btn sm" id="stCopy">📋 העתקת נתוני התקדמות</button><button class="btn sm" id="stReset">🗑️ איפוס הכול</button></div>
@@ -1069,14 +1057,13 @@ function parent(){
   P.querySelector('#stMin').onchange=e=>{S.settings.minutes=+e.target.value;save();};
   P.querySelector('#stRate').onchange=e=>{S.settings.rate=+e.target.value;save();};
   P.querySelector('#stMic').onchange=e=>{S.settings.mic=e.target.value==='1';micBroken=false;save();parent();};
-  P.querySelector('#stVoice').onchange=e=>{if(e.target.value==='claude')S.settings.webVoice=false;else{S.settings.webVoice=true;S.settings.voice=e.target.value;applyNatVoice();}save();speak('כּוֹל הַכָּבוֹד! זֶה אֲנִי, {M}.');};
-  P.querySelector('#stPitch').onchange=e=>{S.settings.pitch=+e.target.value;save();applyNatVoice();speak('כּוֹל הַכָּבוֹד! זֶה אֲנִי, {M}.');};
+  P.querySelector('#stVoice').onchange=e=>{if(e.target.value==='claude')S.settings.webVoice=false;else{S.settings.webVoice=true;S.settings.voice=e.target.value;applyNatVoice();}save();speak('כּוֹל הַכָּבוֹד!');};
+  P.querySelector('#stPitch').onchange=e=>{S.settings.pitch=+e.target.value;save();applyNatVoice();speak('כּוֹל הַכָּבוֹד!');};
   P.querySelector('#stVE').onchange=e=>{S.settings.vidEvery=+e.target.value;vidReset();};
   P.querySelector('#stVL').onchange=e=>{S.settings.vidLen=+e.target.value;save();};
   P.querySelector('#stVO').onchange=e=>{S.settings.vidOn=e.target.value==='1';save();};
   P.querySelector('#stVSave').onclick=e=>{const ids=[...new Set($('stVids').value.split(/\s+/).map(vidId).filter(Boolean))];S.vids=ids;S.vidIdx=null;S.vidPos={};vidReset();e.target.textContent='✅ נשמרו '+ids.length+' סרטונים';};
   P.querySelector('#stVTry').onclick=()=>{if(!vidList().length)return;vidResume=()=>parent();vidStart();};
-  P.querySelector('#stMas').onchange=e=>{S.settings.mascot=e.target.value;save();};
   P.querySelector('#stAll').onchange=e=>{S.settings.unlockAll=e.target.value==='1';save();};
   P.querySelector('#stFull').onclick=goFull;
   P.querySelector('#stInstall').onclick=e=>{if(installEv){installEv.prompt();installEv.userChoice.finally(()=>{installEv=null;});}else e.target.textContent=isFull()?'✅ כבר במסך מלא':'בתפריט של Chrome (⋮): הוספה למסך הבית / התקנת אפליקציה';};
@@ -1107,7 +1094,7 @@ $('goMath').onclick=()=>{renderMap('m');autoSay('אִי הַחֶשְׁבּוֹן
 $('goAlbum').onclick=album;
 $('goRA').onclick=openRA;
 $('raBack').onclick=()=>{stopSpeak();RAbusy=false;goHome();};
-$('goDay').onclick=()=>{const d=dayRec().done;if(dueErrors().length&&!d.includes('rev'))return startReview();if(!d.includes('r'))return startSkill(nextSkill('r').id,{mission:'r'});if(!d.includes('m'))return startSkill(nextSkill('m').id,{mission:'m'});speak('סִיַּמְתָּ אֶת מְשִׂימַת הַיּוֹם! אַתָּה אַלּוּף! אֶפְשָׁר לְהַמְשִׁיךְ לְשַׂחֵק');confetti();};
+$('goDay').onclick=()=>{stopSpeak();const d=dayRec().done;if(dueErrors().length&&!d.includes('rev'))return startReview();if(!d.includes('r'))return startSkill(nextSkill('r').id,{mission:'r'});if(!d.includes('m'))return startSkill(nextSkill('m').id,{mission:'m'});speak('סִיַּמְתָּ אֶת מְשִׂימַת הַיּוֹם! אַתָּה אַלּוּף! אֶפְשָׁר לְהַמְשִׁיךְ לְשַׂחֵק');confetti();};
 $('pBack').onclick=()=>{RD=null;stopSpeak();goHome();};
 $('stBack').onclick=()=>{stopSpeak();goHome();};
 // active time outside rounds is counted at round end; keep voices list warm
