@@ -21,4 +21,8 @@ with tempfile.NamedTemporaryFile(dir='/dev/shm') as t:
 for f in('src/sw.js','src/manifest.json','icon/icon-192.png','icon/icon-512.png'):shutil.copy(here/f,out/pathlib.Path(f).name)
 play=out.parent/'play';play.mkdir(exist_ok=True);shutil.copy(here/'site/play/index.html',play)
 for a,b in(('src/sw-play.js','sw.js'),('src/manifest-play.json','manifest.json'),('src/manifest-play-tablet.json','manifest-tablet.json'),('icon/icon-192.png','icon-192.png'),('icon/icon-512.png','icon-512.png')):shutil.copy(here/a,play/b)
+voice=play/'voice';voice.mkdir(exist_ok=True);want=json.loads((here/'voice/index.json').read_text('utf8'))['f']
+for f in voice.iterdir():
+    if f.name!=want:f.unlink()
+if not (voice/want).exists():shutil.copy(here/'voice'/want,voice)
 print('build',build,len(html)//1024,'KB')

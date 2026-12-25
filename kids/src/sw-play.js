@@ -3,7 +3,7 @@ const C='play-page-v1',HERE=new URL('./',self.location).href;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','manifest.json','icon-192.png'])));self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=e.request.url.split('?')[0];
-  if(e.request.method!=='GET'||!u.startsWith(HERE))return;
+  if(e.request.method!=='GET'||!u.startsWith(HERE)||u.startsWith(HERE+'voice/'))return; // the page keeps the voice file itself
   if(u.startsWith(HERE+'private/'))return e.respondWith(caches.open('kids-private').then(c=>c.match(u)).then(async r=>{
     if(!r)return new Response('',{status:404});
     // audio players ask for parts of a file

@@ -93,6 +93,7 @@ $('kGirl').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.data
 
 /* ---------- the times tables engine runs in a frame, with the tablet's voice lent to it ---------- */
 let frame=null;
+window.KIDS_NAMES=[K.girl.name,K.girl.plain,K.boy.name,K.boy.plain];
 window.__say=(t,done)=>{A.speak(t.replace(/[{}]/g,'')).then(done,done);};window.__hush=()=>A.stopSpeak();
 window.__frameBusy=()=>!!(frame&&frame.contentWindow&&frame.contentWindow.__busy&&frame.contentWindow.__busy());
 function openFrame(kid,v){closeFrame();A.stopSpeak();frame=document.createElement('iframe');frame.title=kid==='girl'?'לוח הכפל':'חיבור וחיסור';
@@ -171,7 +172,7 @@ P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;c
   if(d.frame)return openFrame(d.frame,'parent');
   if(d.a==='signin'){loginErr='';return void net().signIn().catch(e=>{if(/popup-closed|cancelled/.test(e.code))return;loginErr=e.code==='auth/popup-blocked'?'הדפדפן חסם את חלון הכניסה. אשרו חלונות קופצים ונסו שוב.':'הכניסה לא הצליחה ('+esc(e.code||'')+').';drawLogin();});}
   if(d.a==='signout')return void net().signOut();
-  if(d.a==='code'){const was=b.textContent;b.disabled=true;b.textContent='רגע, מכינים קוד…';codeErr='';return void net().newCode().then(c=>{code=c;setTimeout(()=>{code='';quietParent();},15*60000);drawParent();},e=>{b.disabled=false;b.textContent=was;codeErr=e.code==='permission-denied'?'החשבון הזה לא מוגדר כהורה. צאו מהחשבון והיכנסו עם החשבון הנכון.':e.code==='timeout'||e.code==='unavailable'?'אין תשובה מהרשת. בדקו את האינטרנט ולחצו שוב.':'לא הצליח ('+(e.code||e.message)+'). נסו שוב.';drawParent();});}
+  if(d.a==='code'){const was=b.textContent;b.disabled=true;b.textContent='רגע, מכינים קוד…';codeErr='';return void net().newCode().then(c=>{code=c;setTimeout(()=>{code='';quietParent();},15*60000);drawParent();},e=>{b.disabled=false;b.textContent=was;codeErr=e.code==='permission-denied'?'החשבון הזה לא מוגדר כהורה. צאו מהחשבון והיכנסו עם החשבון הנכון.':/^timeout|unavailable|unknown|network/.test(e.code)?'אין תשובה מהרשת ('+e.code+'). בדקו את האינטרנט ולחצו שוב.':'לא הצליח ('+(e.code||e.message)+'). נסו שוב.';drawParent();});}
   if(d.a==='exit')return start();if(d.a==='up'){kid=null;P.scrollTop=0;return drawParent();}
   if(d.a==='mic'){const say=t=>{const i=$('micInfo');if(i)i.textContent=t;};say('רגע, בעוד כמה שניות תופיע בקשה. לחצו "אישור".');return void window.__askMic().then(()=>say('המיקרופון פועל.'),async e=>say(await window.__micState()==='denied'?'המיקרופון חסום לאתר הזה. בשורת הכתובת לוחצים על הסמל שליד הכתובת, ואז הרשאות.':'לא אושר. סגרו אפליקציות שמציגות משהו מעל המסך ונסו שוב.'));}if(d.a==='device')return deviceSettings();if(d.a==='delmsg')return change(f=>{f[kid].msg=null;});
   if(d.kid){kid=d.kid;tab='prog';drawParent();P.scrollTop=0;return;}

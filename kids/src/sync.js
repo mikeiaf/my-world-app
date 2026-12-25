@@ -2,7 +2,8 @@
    this file only mirrors that storage to Firestore and back. For each key the newest change wins. */
 import {initializeApp} from 'firebase/app';
 import {getAuth,initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,connectAuthEmulator,onAuthStateChanged,signInAnonymously,signInWithPopup,signInWithCredential,signOut,GoogleAuthProvider} from 'firebase/auth';
-import {initializeFirestore,memoryLocalCache,connectFirestoreEmulator,doc,collection,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,Timestamp} from 'firebase/firestore';
+import {initializeFirestore,memoryLocalCache,connectFirestoreEmulator,doc as liveDoc,collection as liveCollection,onSnapshot} from 'firebase/firestore';
+import {getFirestore as plainFirestore,connectFirestoreEmulator as plainEmulator,doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,Timestamp} from 'firebase/firestore/lite';
 
 const cfg=window.FIREBASE;
 if(cfg){
@@ -13,8 +14,10 @@ const app=window.KIDS_PC?initializeApp(cfg,'play'):initializeApp(cfg);
 // Tablets never use the Google window, so they skip the code that opens it
 const auth=role==='tablet'?initializeAuth(app,{persistence:[indexedDBLocalPersistence,browserLocalPersistence]}):getAuth(app);
 // The pages already keep everything in localStorage. Firestore's shared disk cache let a sleeping tab block every write from the other tabs.
-const db=initializeFirestore(app,{localCache:memoryLocalCache()});
-if(cfg.emulator){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8085);}
+// Two doors to the same data. Reading and writing use plain requests, which pass through ad blockers and phone filters
+// that cut long-lived streams. The stream only makes changes arrive at once; without it the page asks every 15 seconds.
+const db=plainFirestore(app),live=initializeFirestore(app,{localCache:memoryLocalCache()});
+if(cfg.emulator){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(live,'127.0.0.1',8085);plainEmulator(db,'127.0.0.1',8085);}
 const get=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
 const put=(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){return false;}};
 let meta={};try{meta=JSON.parse(get(META))||{};}catch(e){}
@@ -22,7 +25,7 @@ const saveMeta=()=>put(META,JSON.stringify(meta));
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return s.length+':'+h;};
 
 // Without a connection Firestore waits forever, so anything a person is waiting for gives up with an error
-const soon=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Object.assign(new Error('timeout'),{code:'timeout'})),15000))]);
+const soon=(p,step='data')=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Object.assign(new Error('timeout'),{code:'timeout-'+step})),15000))]);
 const net=window.__net={role,ready:false,user:null,fid:null,devices:[],error:'',synced:false};
 const tell=()=>window.__netChanged&&window.__netChanged();
 const remote={},pushing={};let last={},stops=[];
@@ -33,7 +36,7 @@ const weight=(k,v)=>{try{const o=JSON.parse(v);return k==='boy'?Object.values(o.
 
 function adopt(k){const r=remote[k];if(!put(KEYS[k],r.v))return;meta[k]={at:r.at,h:hash(r.v),synced:true};saveMeta();window.__remoteApplied&&window.__remoteApplied(k);}
 async function push(k,v){if(pushing[k])return;pushing[k]=true;last[k]=Date.now();const at=meta[k].at;
-  try{await setDoc(doc(db,'families',net.fid,'sync',k),{at,v,by:auth.currentUser.uid});}catch(e){if(e.code==='permission-denied')check();}
+  try{await soon(setDoc(doc(db,'families',net.fid,'sync',k),{at,v,by:auth.currentUser.uid}));if(k in remote&&(!remote[k]||remote[k].at<at))remote[k]={at,v};}catch(e){if(e.code==='permission-denied')check();}
   pushing[k]=false;}
 function step(now){if(!net.fid||!auth.currentUser)return;
   for(const k in KEYS){if(!(k in remote))continue;// nothing moves before the server's copy is known
@@ -47,20 +50,30 @@ function step(now){if(!net.fid||!auth.currentUser)return;
     if(v!==null&&mayPush(k)&&(!r||r.at<m.at)&&(now||k==='family'||Date.now()-(last[k]||0)>GAP))push(k,v);}}
 net.poke=()=>step(true);
 setInterval(()=>step(false),3000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)step(true);else beat();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)step(true);else{beat();if(!streaming)ask();}});
 
 function stop(){stops.forEach(f=>f());stops=[];for(const k in remote)delete remote[k];net.devices=[];net.synced=false;}
-function follow(){stop();const fid=net.fid,left=new Set(Object.keys(KEYS));
-  for(const k in KEYS)stops.push(onSnapshot(doc(db,'families',fid,'sync',k),{includeMetadataChanges:true},s=>{
-    if(s.metadata.fromCache||s.metadata.hasPendingWrites)return;
-    remote[k]=s.exists()?s.data():null;left.delete(k);step(false);if(!left.size&&!net.synced){net.synced=true;tell();}},()=>{}));
-  if(role==='phone')stops.push(onSnapshot(collection(db,'families',fid,'devices'),s=>{net.devices=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));tell();},e=>{net.error=e.code==='permission-denied'?'denied':'offline';tell();}));
-  else{stops.push(onSnapshot(doc(db,'families',fid,'devices',auth.currentUser.uid),{includeMetadataChanges:true},s=>{
-      if(!s.exists()){if(!s.metadata.fromCache)unpair();return;}
-      net.name=s.data().name;window.__setOpen&&window.__setOpen(s.data().open);tell();},()=>{}));beat();}
-  tell();}
+let streaming=false,left=new Set();
+function got(k,data){remote[k]=data;left.delete(k);step(false);if(!left.size&&!net.synced){net.synced=true;tell();}}
+function gotDevices(docs){net.error='';net.devices=docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));tell();}
+function gotDevice(data){if(!data)return unpair();net.name=data.name;window.__setOpen&&window.__setOpen(data.open);tell();}
+const trouble=e=>{net.error=e.code==='permission-denied'?'denied':'offline';tell();};
+function follow(){stop();const fid=net.fid;left=new Set(Object.keys(KEYS));streaming=false;
+  for(const k in KEYS)stops.push(onSnapshot(liveDoc(live,'families',fid,'sync',k),{includeMetadataChanges:true},s=>{
+    if(s.metadata.fromCache)return;streaming=true;got(k,s.exists()?s.data():null);},()=>{}));
+  if(role==='phone')stops.push(onSnapshot(liveCollection(live,'families',fid,'devices'),{includeMetadataChanges:true},s=>{if(!s.metadata.fromCache){streaming=true;gotDevices(s.docs);}},trouble));
+  else{stops.push(onSnapshot(liveDoc(live,'families',fid,'devices',auth.currentUser.uid),{includeMetadataChanges:true},s=>{if(!s.metadata.fromCache){streaming=true;gotDevice(s.exists()?s.data():null);}},()=>{}));beat();}
+  setTimeout(()=>{if(!streaming)ask();},4000);tell();}
+let asking=false;
+async function ask(){const fid=net.fid;if(asking||!fid||!auth.currentUser||document.hidden)return;asking=true;const mine=()=>net.fid===fid;
+  try{if(role==='phone'){const s=await soon(getDocs(collection(db,'families',fid,'devices')));if(mine())gotDevices(s.docs);}
+    else{const s=await soon(getDoc(doc(db,'families',fid,'devices',auth.currentUser.uid)));if(mine())gotDevice(s.exists()?s.data():null);}
+    for(const k in KEYS){if(!mine())break;const s=await soon(getDoc(doc(db,'families',fid,'sync',k)));if(mine())got(k,s.exists()?s.data():null);}
+  }catch(e){if(mine()&&role==='phone')trouble(e);}
+  asking=false;}
+setInterval(()=>{if(!streaming)ask();},15000);
 // Something was refused: maybe the parent disconnected this tablet
-async function check(){if(role!=='tablet'||!net.fid)return;try{const s=await getDoc(doc(db,'families',net.fid,'devices',auth.currentUser.uid));if(!s.exists()&&!s.metadata.fromCache)unpair();}catch(e){}}
+async function check(){if(role!=='tablet'||!net.fid)return;try{const s=await getDoc(doc(db,'families',net.fid,'devices',auth.currentUser.uid));if(!s.exists())unpair();}catch(e){}}
 function unpair(){stop();net.fid=null;meta={};saveMeta();try{localStorage.removeItem(FID);}catch(e){}tell();}
 let beatAt=0;function beat(){if(role!=='tablet'||!net.fid||!auth.currentUser||Date.now()-beatAt<6e5)return;beatAt=Date.now();updateDoc(doc(db,'families',net.fid,'devices',auth.currentUser.uid),{seen:Timestamp.now()}).catch(()=>{beatAt=0;});}
 setInterval(beat,6e4);
@@ -76,6 +89,7 @@ onAuthStateChanged(auth,u=>{net.ready=true;net.user=u?{email:u.email||''}:null;
 net.signIn=()=>cfg.emulator?signInWithCredential(auth,GoogleAuthProvider.credential(JSON.stringify({sub:cfg.testEmail,email:cfg.testEmail,email_verified:true}))):signInWithPopup(auth,new GoogleAuthProvider());
 net.signOut=async()=>{stop();await signOut(auth);Object.values(KEYS).concat(META,FID).forEach(k=>localStorage.removeItem(k));location.reload();};
 net.newCode=async()=>{const n=crypto.getRandomValues(new Uint32Array(2)),code=String(n[0]%10000).padStart(4,'0')+String(n[1]%10000).padStart(4,'0');
+  await soon(auth.currentUser.getIdToken(),'login');
   await soon(setDoc(doc(db,'pairs',code),{f:net.fid,until:Timestamp.fromMillis(Date.now()+15*60000)}));return code;};
 net.pair=async code=>{if(!auth.currentUser)await soon(signInAnonymously(auth));
   const p=await soon(getDoc(doc(db,'pairs',code)));if(!p.exists()||p.data().until.toMillis()<Date.now())throw new Error('code');
@@ -83,6 +97,7 @@ net.pair=async code=>{if(!auth.currentUser)await soon(signInAnonymously(auth));
   await soon(setDoc(doc(db,'families',fid,'devices',auth.currentUser.uid),{code,name:(window.KIDS_PC&&!window.KIDS_TAB?'מחשב ':'טאבלט ')+code.slice(-2),open:'pick',seen:Timestamp.now()}));
   if(window.KIDS_PRIVATE)put(KEYS.names,JSON.stringify(Object.fromEntries(Object.entries(window.KIDS).map(([k,x])=>[k,{name:x.name,plain:x.plain}]))));
   meta={};saveMeta();put(FID,fid);net.fid=fid;follow();};
-net.setDevice=(id,x)=>soon(updateDoc(doc(db,'families',net.fid,'devices',id),x));
-net.removeDevice=id=>soon(deleteDoc(doc(db,'families',net.fid,'devices',id)));
+net.streaming=()=>streaming;
+net.setDevice=(id,x)=>soon(updateDoc(doc(db,'families',net.fid,'devices',id),x)).then(()=>{if(!streaming)ask();});
+net.removeDevice=id=>soon(deleteDoc(doc(db,'families',net.fid,'devices',id))).then(()=>{if(!streaming)ask();});
 }
