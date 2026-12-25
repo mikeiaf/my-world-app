@@ -1,6 +1,6 @@
 // Lets the parent page open without a connection. Only this folder's own files are kept.
 const C='family-page-v1',HERE=new URL('./',self.location).href;
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','manifest.json','icon-192.png'])));self.skipWaiting();});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','manifest.json','icon-192.png','capybaras.webp'])));self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=e.request.url;
   if(e.request.method!=='GET'||!u.startsWith(HERE)||/update\.json/.test(u))return;

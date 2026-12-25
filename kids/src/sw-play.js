@@ -1,6 +1,6 @@
 // The computer version works without a connection. private/ comes only from the file loaded on this computer.
 const C='play-page-v1',HERE=new URL('./',self.location).href;
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','manifest.json','icon-192.png'])));self.skipWaiting();});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','manifest.json','icon-192.png','capybaras.webp'])));self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=e.request.url.split('?')[0];
   if(e.request.method!=='GET'||!u.startsWith(HERE)||u.startsWith(HERE+'voice/'))return; // the page keeps the voice file itself
