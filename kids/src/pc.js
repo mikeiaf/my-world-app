@@ -29,6 +29,14 @@ Object.defineProperty(window,'localStorage',{value:box});})();
 addEventListener('load',async()=>{try{const top=new URL('../',location.href).href;
   for(const r of await navigator.serviceWorker.getRegistrations())if(r.scope===top)await r.unregister();
   for(const k of await caches.keys())if(k.startsWith('kids-world-'))await caches.delete(k);}catch(e){}});
+/* A tablet keeps this page open for days. Ask for a newer version now and then, and switch to it only between activities. */
+(()=>{let at=0;const look=async()=>{if(document.hidden||Date.now()-at<60000)return;at=Date.now();try{const b=(await(await fetch('../family/build.txt?t='+at,{cache:'no-store'})).text()).trim();
+    if(/^\d{12}$/.test(b)&&b>(window.KIDS_BUILD||'')&&sessionStorage.getItem('kids-tried')!==b){
+      // the new page is saved first, so the reload shows it also on a slow connection
+      const r=await fetch('./',{cache:'reload'});if(!r.ok||!(await r.clone().text()).includes(b))return;await (await caches.open('play-page-v1')).put(new URL('./',location.href).href,r);
+      sessionStorage.setItem('kids-tried',b);window.__updateReady&&window.__updateReady();window.__newer=true;}}catch(e){}};
+  addEventListener('load',()=>setTimeout(look,2500));setInterval(look,120000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(window.__newer&&window.__restNow)window.__restNow();look();}});})();
 /* The microphone question must come up with nothing drawn over the page: Android refuses it while any bubble is showing,
    and going to full screen shows one. So the parent answers it once from the parents' screen. */
 window.__micState=async()=>{try{return (await navigator.permissions.query({name:'microphone'})).state;}catch(e){return 'prompt';}};

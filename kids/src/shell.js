@@ -72,9 +72,13 @@ function go(v){
     letter('boy');}
 }
 const home=()=>go('pick');
+window.__noVoice=()=>toast('הקול עוד נטען. נסו שוב בעוד רגע');
 // The tablet app downloaded a newer version: switch to it only from the opening screen
 let updateReady=false;window.__updateReady=()=>{updateReady=true;if(view==='pick'&&!$('gate').classList.contains('on'))location.reload();};
-function drawPick(){const o=device().open;$('kPick').innerHTML=`<div class="k-pick"><h1 class="nk">${o==='pick'?'מִי מְשַׂחֵק הַיּוֹם?':'שָׁלוֹם!'}</h1><div class="k-kids${o==='pick'?'':' one'}">${(o==='pick'?['boy','girl']:[o]).map(id=>`<button class="k-kid" data-id="${id}">${face(id)}<b class="nk">${esc(K[id].name)}</b></button>`).join('')}</div><button class="k-par">🔒 הורים</button></div>`;}
+// the version is the time this page was published
+const VER=(b=>/^\d{12}$/.test(b)?new Date(Date.UTC(b.slice(0,4),b.slice(4,6)-1,b.slice(6,8),b.slice(8,10),b.slice(10))).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'}).replace(',',''):'')(window.KIDS_BUILD||'');
+window.__restNow=()=>updateReady&&!frame&&!$('gate').classList.contains('on')&&(view==='girl'||view==='boy'&&$('sHome').classList.contains('on'))&&location.reload();
+function drawPick(){const o=device().open;$('kPick').innerHTML=`<div class="k-pick"><h1 class="nk">${o==='pick'?'מִי מְשַׂחֵק הַיּוֹם?':'שָׁלוֹם!'}</h1><div class="k-kids${o==='pick'?'':' one'}">${(o==='pick'?['boy','girl']:[o]).map(id=>`<button class="k-kid" data-id="${id}">${face(id)}<b class="nk">${esc(K[id].name)}</b></button>`).join('')}</div><button class="k-par">🔒 הורים</button>${VER?`<small class="k-ver">גרסה ${VER}</small>`:''}</div>`;}
 $('kPick').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.id)go(b.dataset.id);else A.openGate();};
 const HELLO=()=>`שָׁלוֹם ${K.girl.name}! בְּמָה נַתְחִיל הַיּוֹם?`;
 const ART={
