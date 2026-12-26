@@ -11,9 +11,24 @@ if(KIDS_TAB)document.addEventListener('DOMContentLoaded',()=>{
     if(document.fullscreenElement||matchMedia('(display-mode: fullscreen)').matches||on('kPar')||on('gate')||!e.isTrusted||e.target.closest('.mic,[data-k=mic],#raMic')||e.target.closest('.k-par,[data-a=gate]'))return;
     const r=document.documentElement.requestFullscreen({navigationUI:'hide'});r&&r.catch&&r.catch(()=>{});});});
 (()=>{const real=window.localStorage,own=k=>typeof k==='string'&&/^(kids-|em_state$|et_state$|fam-)/.test(k)?'pc:'+k:k;
+/* Until 2026-12 the boy's app lived one address up and kept its progress without the prefix. Bring it over once.
+   When both copies have progress, each number takes the higher one, so nothing the child earned is lost. */
+try{const F='pc:moved-v1',K='kids-world-v1',old=JSON.parse(real.getItem(K)||'null');
+  if(old&&!real.getItem(F)){const now=JSON.parse(real.getItem('pc:'+K)||'null'),obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+    const top=(a,b)=>{if(a===undefined||a===null)return b;if(b===undefined||b===null)return a;if(typeof a==='number'&&typeof b==='number')return Math.max(a,b);
+      if(Array.isArray(a)&&Array.isArray(b)){const seen=new Set(b.map(x=>JSON.stringify(x)));return b.concat(a.filter(x=>!seen.has(JSON.stringify(x))));}
+      if(obj(a)&&obj(b)){const o={};for(const k of new Set([...Object.keys(a),...Object.keys(b)]))o[k]=top(a[k],b[k]);return o;}return b;};
+    const both=now?{...top(old,now),settings:{...old.settings,...now.settings},errors:(now.errors||[]).concat((old.errors||[]).filter(x=>!(now.errors||[]).some(y=>y.key===x.key)))}:old;
+    real.setItem('pc:'+K,JSON.stringify({...both,updatedAt:Date.now()}));
+    for(let i=0,ks=Object.keys(real);i<ks.length;i++)if(ks[i].startsWith('fam-')&&!real.getItem('pc:'+ks[i]))real.setItem('pc:'+ks[i],real.getItem(ks[i]));
+    real.setItem(F,'1');}}catch(e){}
 const over={getItem:k=>real.getItem(own(k)),setItem:(k,v)=>real.setItem(own(k),v),removeItem:k=>real.removeItem(own(k))};
 const box=new Proxy(real,{get:(t,k)=>{if(Object.prototype.hasOwnProperty.call(over,k))return over[k];const v=t[own(k)];return typeof v==='function'?v.bind(t):v;},set:(t,k,v)=>{t[own(k)]=v;return true;},deleteProperty:(t,k)=>delete t[own(k)]});
 Object.defineProperty(window,'localStorage',{value:box});})();
+/* The old page one address up was removed. Its saved copy would still open from an old bookmark, so clear that copy, never the progress. */
+addEventListener('load',async()=>{try{const top=new URL('../',location.href).href;
+  for(const r of await navigator.serviceWorker.getRegistrations())if(r.scope===top)await r.unregister();
+  for(const k of await caches.keys())if(k.startsWith('kids-world-'))await caches.delete(k);}catch(e){}});
 /* The microphone question must come up with nothing drawn over the page: Android refuses it while any bubble is showing,
    and going to full screen shows one. So the parent answers it once from the parents' screen. */
 window.__micState=async()=>{try{return (await navigator.permissions.query({name:'microphone'})).state;}catch(e){return 'prompt';}};
