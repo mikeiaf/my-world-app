@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Noto+Sans+Hebrew:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Noto+Sans+Hebrew:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:light;--sky:#4cc3f5;--sky2:#9be0ff;--sun:#ffd23f;--coral:#ff6b6b;--ink:#1d2b3a;--card:#fff;--muted:#5b6b7c;--ok:#2fbf71;--bad:#ff6b6b;--grass:#7ed957}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -79,6 +79,7 @@ h2{font-size:34px;margin:6px 0 14px;line-height:1.1;color:#fff;text-shadow:0 3px
 .word{font-size:clamp(60px,12vw,110px);line-height:1.5}
 .syl{font-size:clamp(70px,14vw,130px);line-height:1.3}
 .emo{font-size:clamp(80px,16vw,140px);line-height:1.1}
+.ra-pic{text-align:center;width:100%}
 .sent{font-size:clamp(34px,6vw,52px);line-height:2;text-align:center}
 .sent span,.story span{border-radius:12px;padding:0 4px;cursor:pointer;transition:background .2s}
 .sent span.hit,.story span.hit{background:#c9f7d8}
@@ -353,6 +354,15 @@ function firstSyl(w){
   return {k:soundKey(g[0])+v,show,say};
 }
 WORDS.forEach(w=>{w.fs=firstSyl(w.w);w.g=graph(w.w);w.sk=strip(w.w);});
+/* pictures for the listening task: words that open with a syllable the word bank does not have. They are only heard, never read. */
+const HEARD=[['לָמָה','🦙'],['קָפֶה','☕'],['זָחָל','🐛'],['טַבַּעַת','💍'],['שִׁיר','🎵'],['בִּנְיָן','🏢'],['רִיצָה','🏃'],['קִפּוֹד','🦔'],['זִקִּית','🦎'],['מוֹרָה','👩‍🏫'],['שׁוֹקוֹלָד','🍫'],['בֹּטֶן','🥜'],['סוּפְגָּנִיָּה','🍩'],['גּוֹרִילָה','🦍'],['פּוֹפְּקוֹרְן','🍿'],['חוֹף','🏖️'],['מוּזִיקָה','🎶'],['דֻּבִּי','🧸'],['רוּחַ','💨'],['לוּחַ','📅'],['קֻבִּיָּה','🎲'],['פּוּדֶל','🐩'],['מֶלֶךְ','🤴'],['נֵר','🕯️'],['תֵּה','🍵'],['חֵץ','🏹'],['צֶמֶר','🧶']].map(([w,e])=>({w,e,fs:firstSyl(w)}));
+/* "letter + vowel" of the first syllable, by spelling and not only by sound (tet is not tav) */
+const sylKey=(c,v)=>{const l=c[0];return l+('בכפ'.includes(l)&&c.includes('\u05BC')?'\u05BC':l==='ש'&&c.includes('\u05C2')?'\u05C2':'')+v;};
+const SYLPIC={};WORDS.concat(HEARD).forEach(w=>{if(!w.fs)return;const k=sylKey(graph(w.w)[0],w.fs.k.slice(-1));(SYLPIC[k]=SYLPIC[k]||[]).push(w);});
+/* pictures for words that are heard in read aloud */
+const PICS={};('גל🌊 חם🥵 קר🥶 טוב👍 אור💡 חול🏖️ חג🎉 בת👧 בן👦 כן✅ לא❌ סיר🍲 עיר🏙️ רץ🏃 שר🎤 טס✈️ דף📄 גור🐶 עט🖊️ מיץ🥤 תיק🎒 יום🌞 סבתא👵 דגים🐠 חבר🤝 כתה🏫 אוכל🍽️ מרק🍲 שוקו☕ תפוז🍊 חזק💪 שמח😊 עצוב😢 שלום👋 תודה🙏 אדם🔴 כחל🔵 צהב🟡 ירק🟢 לבן⚪ שחר⚫ כתם🟠 סגל🟣 קורא📖 כותב✍️ ישן😴 צוחק😂 רוקד🕺 שוחה🏊 הולך🚶 מחברת📓 משפחה👪 ילדים👧👦 מלכה👸 הפתעה🎁 מכוניות🚗🚙 כדורגל⚽ נשיקה😘').split(' ').forEach(x=>{const m=/^([א-ת]+)(.+)$/.exec(x);PICS[strip(m[1])]=m[2];});
+HEARD.concat(WORDS).forEach(w=>{PICS[strip(w.w)]=w.e;});
+const picOf=t=>PICS[strip(t)]||'';
 
 /* ============ TEXT MATCH ============ */
 function strip(s){return s.replace(N_MARK,'').replace(/[ךםןףץ]/g,c=>({'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'})[c]).replace(/[^\u05D0-\u05EA0-9 ]+/g,' ').replace(/\s+/g,' ').trim();}
@@ -416,15 +426,20 @@ const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 
 function genVowel(vset){return lvl=>{
-  const v=R(vset),c=R(CONS),alt=Math.random()<.4;const t=syl(c,v,alt);
+  let v,c,g=0;do{v=R(vset);c=R(CONS);}while(!SYLPIC[sylKey(c,v)]&&g++<200);
+  const pic=R(SYLPIC[sylKey(c,v)]);const f=graph(pic.w);
+  // write the syllable the way the word does
+  const alt=v==='a'?/\u05B7/.test(f[0]):v==='e'?/\u05B5/.test(f[0]):v==='i'?f[1]==='י':/^ו[\u05B9\u05BC]$/.test(f[1]||'');
+  const t=syl(c,v,alt);
   const n=lvl===0?3:4;const opts=[t];let guard=0;
-  while(opts.length<n&&guard++<50){
+  while(opts.length<n&&guard++<80){
     let d;
     if(vset.length===1||(lvl===0&&Math.random()<.5)){const bc=base(c);const pool=(CONFUSE[bc]||[]).map(x=>CONS.find(y=>base(y)===x)).filter(Boolean);const c2=(lvl>0&&pool.length&&Math.random()<.7)?R(pool):R(CONS);d=syl(c2,v,alt);}
     else{const v2=R(vset.filter(x=>x!==v));d=syl(c,v2,Math.random()<.4);}
-    if(!opts.some(o=>base(o.show)===base(d.show)&&o.v===d.v))opts.push(d);
+    // two answers that sound the same would both be right
+    if(!opts.some(o=>o.v===d.v&&soundKey(o.c)===soundKey(d.c)))opts.push(d);
   }
-  return {type:'choice',key:'v:'+t.show,say:t.say,ask:'אֵיזוֹ הֲבָרָה שָׁמַעְתָּ?',show:'<div class="emo">👂</div>',opts:shuf(opts).map(o=>({h:'<span class="nk syl" style="font-size:72px">'+o.show+'</span>',v:o.show,cls:'txt'})),ans:t.show,expl:t.show+' – '+VOWEL_NAME[v],explSay:t.say};
+  return {type:'choice',key:'v:'+t.show,say:pic.w+'. '+t.say+'.',ask:'בְּאֵיזוֹ הֲבָרָה מַתְחִילָה הַמִּלָּה?',show:'<div class="emo">'+pic.e+'</div>',opts:shuf(opts).map(o=>({h:'<span class="nk syl" style="font-size:72px">'+o.show+'</span>',v:o.show,cls:'txt'})),ans:t.show,expl:t.show+' – '+pic.w+' '+pic.e,explSay:t.say+'. '+pic.w+'.'};
 };}
 function genFirst(lvl){
   const pool=WORDS.filter(w=>w.fs&&w.l<=(lvl===0?3:4));
@@ -764,6 +779,8 @@ $('pSay').onclick=()=>{const it=RD&&RD.cur;if(!it)return;$('pSay').classList.rem
   const p=speak(a),id=speakId;p.then(()=>{if(RD&&RD.cur===it&&t&&id===speakId)speak(t);});};
 
 function rChoice(it,card){
+  // a saved question from before the pictures still carries the ear
+  if(/👂/.test(it.show||'')&&/^v:/.test(it.key||'')){const f=graph(it.ans),v=firstSyl(it.ans),p=v&&SYLPIC[sylKey(f[0],v.k.slice(-1))];it.show=p?'<div class="emo">'+p[0].e+'</div>':'';if(p){it.ask='בְּאֵיזוֹ הֲבָרָה מַתְחִילָה הַמִּלָּה?';it.say=p[0].w+'. '+it.say+'.';}}
   card.innerHTML=`<div class="ask nk">${it.ask||(it.say?'':'אֵיזֶה מִסְפָּר זֶה?')}</div><div class="show">${it.show||''}</div><div class="opts">${it.opts.map((o,i)=>`<button class="opt ${o.cls||''} nk" data-i="${i}">${o.h}${o.after?'<small class="aft" hidden>'+o.after+'</small>':''}</button>`).join('')}</div><div class="fb"></div><div class="expl" hidden></div>`;
   if(it.say)autoSay(it.say);
   let locked=false,wrongOnce=false;
@@ -802,14 +819,14 @@ function rRead(it,card){
   card.innerHTML=`<div class="ask nk">🎤 קְרָא אֶת הַמִּלָּה בְּקוֹל</div><div class="show"><div class="word nk">${it.word}</div><div class="emo pic" style="visibility:hidden">${it.pic}</div></div><div class="row">${mic?'<button class="btn mic">🎤 לְחַץ וּקְרָא</button>':'<button class="btn go yes">✅ קָרָא נָכוֹן</button><button class="btn no">🔁 צָרִיךְ עֶזְרָה</button>'}<button class="btn sm hlp">💡 עֶזְרָה</button></div><p class="note" style="text-align:center">${mic?'':'מְבֻגָּר לְיַד '+esc(nm())+'? שִׁמְעוּ אוֹתוֹ קוֹרֵא וְסַמְּנוּ.'}</p><div class="fb"></div>`;
   let tries=0,helped=false;const pic=card.querySelector('.pic');
   const win=(ok)=>{pic.style.visibility='visible';record(it,ok);(ok?good():fbSay(it.word)).then(()=>later(nextItem,400));};
-  card.querySelector('.hlp').onclick=()=>{helped=true;speak(it.word);};
+  card.querySelector('.hlp').onclick=()=>{helped=true;pic.style.visibility='visible';speak(it.word);};
   if(mic){const b=card.querySelector('.mic');b.onclick=()=>listen(b,trs=>{
       if(!trs){if(!micOK())return rRead(it,card);setFb('לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב, בְּקוֹל רָם','bad');return;}
       if(matchWord(it.word,trs))return win(!helped&&tries===0);
       tries++;if(tries===1){tone(false);mascotAct('sad');setFb('שָׁמַעְתִּי: "'+(trs[0]||'')+'". נַסֵּה שׁוּב 🙂','bad');}
-      else if(tries===2){record(it,false);setFb('הַקְשֵׁב, וְעַכְשָׁו קְרָא שׁוּב 🙂','bad');fbSay(it.word);}else win(false);
+      else if(tries===2){record(it,false);setFb('הַקְשֵׁב, וְעַכְשָׁו קְרָא שׁוּב 🙂','bad');pic.style.visibility='visible';fbSay(it.word);}else win(false);
     });}
-  else{card.querySelector('.yes').onclick=()=>win(!helped);card.querySelector('.no').onclick=()=>{helped=true;record(it,false);speak(it.word);};}
+  else{card.querySelector('.yes').onclick=()=>win(!helped);card.querySelector('.no').onclick=()=>{helped=true;pic.style.visibility='visible';record(it,false);speak(it.word);};}
 }
 function sentHTML(t){return pers(t).split(' ').map((w,i)=>`<span data-w="${i}">${w}</span>`).join(' ');}
 function rSent(it,card){
@@ -920,11 +937,11 @@ function raNext(){stopSpeak();if(vidPending&&!vidOpen&&$('sRA').classList.contai
   st.hist.push(it);if(st.hist.length>12)st.hist.shift();RAcur=it;raRender();}
 function raRender(){const st=raState();const lv=RA_LV[st.lv];const sent=RAcur.includes(' ');const mic=micOK();
   $('raCard').innerHTML=`<div class="row" style="justify-content:space-between"><div class="ask nk">🎤 קְרָא בְּקוֹל</div><select id="raLv" class="nk" style="font-size:18px;padding:8px;border-radius:14px;border:2px solid #cfe0ec">${RA_LV.map((l,i)=>`<option value="${i}" ${i===st.lv?'selected':''}>${l.t}</option>`).join('')}</select></div>
-  <div class="${sent?'sent':'word'} nk" id="raText" style="text-align:center;margin:10px 0 18px">${sent?RAcur.split(' ').map((w,i)=>`<span>${w}</span>`).join(' '):RAcur}</div>
+  <div class="${sent?'sent':'word'} nk" id="raText" style="text-align:center;margin:10px 0 18px">${sent?RAcur.split(' ').map((w,i)=>`<span>${w}</span>`).join(' '):RAcur}</div>${picOf(RAcur)&&!sent?`<div class="emo ra-pic" id="raPic" style="visibility:hidden">${picOf(RAcur)}</div>`:''}
   <div class="row">${mic?'<button class="btn mic" id="raMic">🎤 לְחַץ וּקְרָא</button>':''}<button class="btn" id="raHear">🔊 תַּקְרִיא לִי</button><button class="btn go" id="raYes">✅ קָרָא נָכוֹן</button><button class="btn sm" id="raSkip">➜ הַבָּא</button></div>
   <p class="note" style="text-align:center">${mic?'הכפתור הירוק – למבוגר שמקשיב.':'אין מיקרופון: מבוגר מקשיב ולוחץ על הכפתור הירוק.'} · ${st.n} קְרִיאוֹת הַיּוֹם</p><div class="fb" id="raFb"></div>`;
   $('raLv').onchange=e=>{st.lv=+e.target.value;save();raNext();};
-  $('raHear').onclick=()=>speak(RAcur);
+  $('raHear').onclick=()=>{raShow();speak(RAcur);};
   $('raSkip').onclick=()=>{stopSpeak();raNext();};
   $('raYes').onclick=()=>raDone(true);
   $('raText').onclick=e=>{const w=e.target.closest('span');if(w)speak(w.textContent);};
@@ -934,7 +951,8 @@ function raRender(){const st=raState();const lv=RA_LV[st.lv];const sent=RAcur.in
     if(got<Math.max(1,Math.ceil(want*0.5))){$('raFb').textContent='👂 שָׁמַעְתִּי רַק קְצָת. קְרָא שׁוּב אֶת הַכֹּל בְּקוֹל רָם!';fbSay(pick(['שָׁמַעְתִּי רַק קְצָת. בּוֹא נִקְרָא שׁוּב אֶת הַכֹּל, בְּקוֹל רָם!','עוֹד פַּעַם, יוֹתֵר חָזָק! אֲנִי מַקְשִׁיב']));return;}
     let acc;if(sent){const m=matchSentence(RAcur,trs);acc=m.filter(Boolean).length/m.length>=.6;const sp=$('raText').querySelectorAll('span');m.forEach((ok,i)=>sp[i]&&sp[i].classList.toggle('hit',ok));}else acc=matchWord(RAcur,trs);
     raDone(acc);});};}
-function raDone(acc){if(RAbusy)return;RAbusy=true;const st=raState();st.n++;const d=dayRec();d.q++;
+function raShow(){const p=$('raPic');if(p)p.style.visibility='visible';}
+function raDone(acc){if(RAbusy)return;RAbusy=true;raShow();const st=raState();st.n++;const d=dayRec();d.q++;
   if(acc){d.ok++;S.coins++;st.ok[st.lv]=(st.ok[st.lv]||0)+1;if(st.weak[RAcur]){st.weak[RAcur]--;if(st.weak[RAcur]<=0)delete st.weak[RAcur];}
     tone(true);let extra=Promise.resolve();
     if(st.n%6===0){const left=STICKERS.filter(x=>!S.stickers.includes(x));if(left.length){const ns=R(left);S.stickers.push(ns);$('raFb').innerHTML='מַדְבֵּקָה חֲדָשָׁה! <span style="font-size:50px;vertical-align:middle;display:inline-block">'+stHTML(ns)+'</span>';}fireworks();}
