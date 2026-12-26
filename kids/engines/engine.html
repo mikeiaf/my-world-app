@@ -614,7 +614,7 @@ function vNum(s){const n=+s,K=VOICE.k;if(K['~'+n])return [K['~'+n]];if(n<100||n>
 function vPlan(t){const W=vTok(t),out=[];if(!W.length)return null;for(let i=0;i<W.length;){let n=Math.min(16,W.length-i),x=null;for(;n;n--)if((x=vFind(W.slice(i,i+n))))break;
     if(x)out.push(x);else if(/^\d/.test(W[i])&&(x=vNum(W[i]))){out.push(...x);n=1;}else return null;i+=n;}return out;}
 /* one line: a private recording, or a whole public one, or put together from parts */
-function linePlan(u){const o=VOICE&&vFind(vTok(u));if(o)return [o];const w=CLIPS&&CLIPS[clipKey(u)];if(w)return [w];if(!VOICE)return null;const p=vPlan(u);if(p)return p;
+function linePlan(u){const o=VOICE&&vFind(vTok(u));if(o)return [o];const w=CLIPS&&CLIPS[clipKey(u)];if(w)return [w];const hi=CLIPS&&/^\S+$/.test(clipKey(u))&&CLIPS['שלום '+clipKey(u)];if(hi)return [hi];/* a name on its own: the recorded hello with that name */if(!VOICE)return null;const p=vPlan(u);if(p)return p;
   for(const n of [nm(),nick()].concat(window.KIDS_NAMES||[])){const x=n&&u.replace(new RegExp('[ ,]*'+n.replace(/[^\u0590-\u05FF ]/g,'.')+'(?=\\s*([,.!?:]|$))','g'),'');if(x&&x!==u&&/[א-ת]/.test(x)){const q=vPlan(x);if(q)return q;}}return null;}
 function clipPlan(text){if(!CLIPS&&!VOICE)return null;const o=VOICE&&vFind(vTok(text));if(o)return [o];const w=CLIPS&&CLIPS[clipKey(text)];if(w)return [w];if(VOICE){const x=vPlan(text);if(x)return x;}
   const us=text.split(/(?<=[.!?:])\s+/).map(x=>x.trim()).filter(x=>/[א-ת\d]/.test(x)),fs=us.map(linePlan);return fs.length&&fs.every(Boolean)?fs.flat():null;}
@@ -695,7 +695,7 @@ function refresh(){
   $('dayInfo').innerHTML=[due?['rev','🔁 חֲזָרָה']:null,['r','📚 קְרִיאָה'],['m','🔢 חֶשְׁבּוֹן']].filter(Boolean).map(([k,l])=>'<span>'+(d.includes(k)?'✅ ':'')+l+'</span>').join('');
 }
 function streak(){let n=0,d=today();if(!S.days[d]||!S.days[d].q)d=addDays(d,-1);while(S.days[d]&&S.days[d].q){n++;d=addDays(d,-1);}return n;}
-const INTRO=()=>'בַּמָּסָךְ הַזֶּה יֵשׁ אַרְבָּעָה כַּפְתּוֹרִים גְּדוֹלִים. הַכּוֹכָב הַסָּגֹל הוּא מְשִׂימַת הַיּוֹם, מִשָּׁם מַתְחִילִים כָּל יוֹם. הַסְּפָרִים הַצְּהֻבִּים הֵם אִי הַקְּרִיאָה. הַמִּסְפָּרִים הַכְּתֻמִּים הֵם אִי הַחֶשְׁבּוֹן. וְהָאַרְיֵה הַיָּרֹק הוּא הָאַלְבּוֹם שֶׁלְּךָ, עִם הַמַּדְבֵּקוֹת שֶׁאַתָּה מַרְוִיחַ. כְּשֶׁאַתָּה נוֹגֵעַ בָּרַמְקוֹל הַצָּהֹב אוֹ בְּהוֹרָאָה, אֲנִי מַקְרִיא לְךָ. בְּהַצְלָחָה, '+nm()+'!';
+const INTRO=()=>['בַּמָּסָךְ הַזֶּה יֵשׁ כַּפְתּוֹרִים גְּדוֹלִים.','הַכּוֹכָב הַסָּגֹל הוּא מְשִׂימַת הַיּוֹם, מִשָּׁם מַתְחִילִים כָּל יוֹם.','בַּכַּפְתּוֹר הָאָדֹם עִם הַמִּיקְרוֹפוֹן קוֹרְאִים בְּקוֹל.','הַסְּפָרִים הַצְּהֻבִּים הֵם אִי הַקְּרִיאָה.','הַמִּסְפָּרִים הַכְּתֻמִּים הֵם אִי הַחֶשְׁבּוֹן.',$('goDino')?'עִם הַדִּינוֹ הַיָּרֹק עוֹשִׂים חִבּוּר וְחִסּוּר.':'','וְהָאַרְיֵה הַיָּרֹק הוּא הָאַלְבּוֹם שֶׁלְּךָ, עִם הַמַּדְבֵּקוֹת שֶׁאַתָּה מַרְוִיחַ.','כְּשֶׁאַתָּה נוֹגֵעַ בָּרַמְקוֹל הַצָּהֹב אוֹ בְּהוֹרָאָה, אֲנִי מַקְרִיא לְךָ.','בְּהַצְלָחָה!'].filter(Boolean).join(' ');
 function speakBtn(b,t){b.classList.add('on');speak(t).finally(()=>b.classList.remove('on'));}
 function goHome(){document.body.classList.remove('reading');stopSpeak();refresh();show('sHome');$('homeMascot').innerHTML=lion();
   let msg;
