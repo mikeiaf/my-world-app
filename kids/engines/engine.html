@@ -637,12 +637,41 @@ function ttsSpeak(text,id){text=sayFix(text);
   return webSpeak(text);}
 function stopSpeak(){spkOff();if(clipAudio){try{clipAudio.pause();}catch(e){}clipAudio=null;}speakId++;try{NAT&&NAT.stopSpeak();}catch(e){}try{TTS&&TTS.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}}
 function tone(ok){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;const notes=ok?[660,880,1100]:[330,260];notes.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.1);g.gain.linearRampToValueAtTime(.15,t+i*.1+.02);g.gain.exponentialRampToValueAtTime(.001,t+i*.1+.25);o.connect(g).connect(AC.destination);o.start(t+i*.1);o.stop(t+i*.1+.3);});}catch(e){}}
-let LOCAL_SR=false;/* SR.available() check removed: it crashes some Chromium builds at load */
-const micOK=()=>S.settings.mic&&(NAT?!micBroken&&NAT.micAvailable():(DICT||(SR&&!micBroken)));
-function micName(){if(NAT)return micBroken?'אין הרשאת מיקרופון לאפליקציה':'זיהוי דיבור של אנדרואיד';return DICT?'מיקרופון של Claude (Chrome)':(SR&&!micBroken)?(LOCAL_SR?'זיהוי דיבור בתוך המכשיר':'זיהוי דיבור של Google (הקול נשלח לשרתי Google)'):'אין מיקרופון זמין – ההורה מאשר קריאה';}
+/* Two ways to hear the child. Speech recognition tells the words apart. Where the device has none (or it does not answer),
+   the page only measures how loud and how long the voice is: nothing is recorded, kept or sent, and every attempt counts. */
+let srBad=!SR,srEmpty=0,micWhy='';/* micWhy: '' | blocked | ask | none | busy */
+const canHear=!NAT&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+const micOK=()=>S.settings.mic&&(NAT?!micBroken&&NAT.micAvailable():!!(DICT||(micWhy!=='blocked'&&micWhy!=='none'&&(!srBad||canHear))));
+const micWords=()=>micOK()&&!!(NAT||DICT||!srBad);
+const MIC_WHY={blocked:'הַמִּיקְרוֹפוֹן חָסוּם לָאֲתָר הַזֶּה. מְבֻגָּר מְאַשֵּׁר אוֹתוֹ בְּאֵזוֹר הַהוֹרִים.',ask:'עוֹד לֹא אִשְּׁרוּ אֶת הַמִּיקְרוֹפוֹן. מְבֻגָּר מְאַשֵּׁר אוֹתוֹ בְּאֵזוֹר הַהוֹרִים.',none:'לֹא נִמְצָא מִיקְרוֹפוֹן בַּמַּכְשִׁיר.',busy:'הַמִּיקְרוֹפוֹן תָּפוּס בְּאַפְּלִיקַצְיָה אַחֶרֶת. סוֹגְרִים אוֹתָהּ וּמְנַסִּים שׁוּב.'};
+const noVoice=(trs,t)=>trs===null&&micWhy?MIC_WHY[micWhy]:t;
+async function micReason(e){const n=e&&e.name;if(n==='NotFoundError'||n==='OverconstrainedError')return 'none';if(n==='NotReadableError'||n==='AbortError')return 'busy';
+  try{return (await navigator.permissions.query({name:'microphone'})).state==='denied'?'blocked':'ask';}catch(x){return 'blocked';}}
+function micName(){if(NAT)return micBroken?'אין הרשאת מיקרופון לאפליקציה':'זיהוי דיבור של אנדרואיד';if(DICT)return 'מיקרופון של Claude (Chrome)';if(micWhy)return MIC_WHY[micWhy].replace(/[\u0591-\u05C7]/g,'');
+  return !srBad?'זיהוי דיבור של Google (הקול נשלח לשרתי Google)':canHear?'שומע שהילד קרא, בלי לזהות מילים (שום דבר לא נשמר ולא נשלח)':'אין מיקרופון זמין, ההורה מאשר קריאה';}
+const micReset=()=>{micWhy='';srBad=!SR;srEmpty=0;};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)micWhy='';});/* the parent may have allowed it meanwhile */
+/* The parents' screen: is there a microphone, and does it hear? */
+window.__micCheck=say=>new Promise(res=>{micReset();hearVoice(null,a=>{const why=micWhy&&({blocked:'המיקרופון חסום לאתר הזה. בשורת הכתובת לוחצים על הסמל שליד הכתובת, ואז הרשאות. אם אי אפשר לשנות שם, מאשרים ב-Family Link, בהגדרות של Chrome.',ask:'לא אושר. סגרו אפליקציות שמציגות משהו מעל המסך ונסו שוב.'}[micWhy]||MIC_WHY[micWhy].replace(/[\u0591-\u05C7]/g,''));say(why||(a.length?'המיקרופון פועל ושומע אתכם.':'המיקרופון מאושר, אבל לא נשמע קול. נסו שוב, קרוב יותר לטאבלט.'));res(!why);},400);});
+/* cb gets ['…'] with .loud=true once there was enough voice, [] for silence, null when there is no microphone */
+async function hearVoice(btn,cb,need){
+  let st;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();}catch(e){}
+  btn&&btn.classList.add('on');
+  try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch(e){micWhy=await micReason(e);btn&&btn.classList.remove('on');return cb(null);}
+  micWhy='';const src=AC.createMediaStreamSource(st),an=AC.createAnalyser();an.fftSize=1024;src.connect(an);const buf=new Float32Array(1024);
+  let floor=1,voice=0,quiet=0,last=performance.now();const t0=last,max=Math.max(9000,need*6);
+  const iv=setInterval(()=>{const now=performance.now(),dt=Math.min(200,now-last);last=now;an.getFloatTimeDomainData(buf);let q=0;for(const x of buf)q+=x*x;const v=Math.sqrt(q/buf.length);
+    floor=Math.min(floor,Math.max(v,.002));
+    if(v>Math.max(.012,floor*3)){voice+=dt;quiet=0;}else quiet+=dt;
+    const gone=btn&&!btn.isConnected;if(!gone&&now-t0<max&&!(voice>=need&&quiet>900))return;
+    clearInterval(iv);src.disconnect();st.getTracks().forEach(t=>t.stop());btn&&btn.classList.remove('on');if(gone)return;
+    const a=voice>=need?['…']:[];a.loud=!!a.length;cb(a);},50);
+}
 // listen must be called directly from a click
-function listen(btn,cb){
-  stopSpeak();
+function listen(btn,cb,text){
+  if(btn&&btn.classList.contains('on'))return;
+  stopSpeak();const need=Math.max(250,strip(text||'').split(' ').length*170);
   let finals=[],partial='',done=false,t1=null,t2=null;
   const fin=()=>{if(done)return;done=true;clearTimeout(t1);clearTimeout(t2);cur=null;btn&&btn.classList.remove('on');const all=finals.length?(DICT?[finals.join(' '),...finals]:finals.slice()):(partial?[partial]:[]);cb(all);};
   btn&&btn.classList.add('on');
@@ -658,16 +687,20 @@ function listen(btn,cb){
     t1=setTimeout(()=>DICT&&DICT.stop().catch(()=>{}).then(fin),7000);
     return;
   }
-  if(SR&&!micBroken){
-    let r;try{r=new SR();}catch(e){micBroken=true;btn&&btn.classList.remove('on');return cb(null);}
-    r.lang='he-IL';if(LOCAL_SR)try{r.processLocally=true;}catch(e){}r.interimResults=true;r.maxAlternatives=5;r.continuous=false;
-    r.onresult=ev=>{finals=[];partial='';for(const res of ev.results){if(res.isFinal){for(const a of res)finals.push(a.transcript);}else partial=res[0].transcript;}};
-    r.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'||ev.error==='audio-capture'){micBroken=true;done=true;btn&&btn.classList.remove('on');cb(null);}};
-    r.onend=fin;
-    try{r.start();}catch(e){micBroken=true;done=true;btn&&btn.classList.remove('on');return cb(null);}
-    t1=setTimeout(()=>{try{r.stop();}catch(e){}},8000);
+  const byEar=()=>{if(done)return;done=true;clearTimeout(t1);canHear?hearVoice(btn,cb,need):(btn&&btn.classList.remove('on'),cb(null));};
+  if(!srBad){
+    try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();}catch(e){}
+    let r;try{r=new SR();}catch(e){srBad=true;return byEar();}
+    r.lang='he-IL';r.interimResults=true;r.maxAlternatives=5;r.continuous=false;
+    r.onresult=ev=>{srEmpty=0;finals=[];partial='';for(const res of ev.results){if(res.isFinal){for(const a of res)finals.push(a.transcript);}else partial=res[0].transcript;}};
+    r.onerror=ev=>{const e=ev.error;if(e==='no-speech'||e==='aborted')return;if(e!=='network')srBad=true;if(!finals.length&&!partial)byEar();};
+    /* a device can start and end without ever answering: after two such times the page listens by itself */
+    r.onend=()=>{if(!done&&!finals.length&&!partial&&++srEmpty>=2)srBad=true;fin();};
+    try{r.start();}catch(e){srBad=true;return byEar();}
+    t1=setTimeout(()=>{try{r.stop();}catch(e){}t1=setTimeout(()=>{srBad=true;fin();},2500);},8000);
     return;
   }
+  if(canHear)return byEar();
   btn&&btn.classList.remove('on');cb(null);
 }
 
@@ -826,16 +859,16 @@ function rBuild(it,card){
 }
 function rRead(it,card){
   const mic=micOK();
-  card.innerHTML=`<div class="ask nk">🎤 קְרָא אֶת הַמִּלָּה בְּקוֹל</div><div class="show"><div class="word nk">${it.word}</div><div class="emo pic" style="visibility:hidden">${it.pic}</div></div><div class="row">${mic?'<button class="btn mic">🎤 לְחַץ וּקְרָא</button>':'<button class="btn go yes">✅ קָרָא נָכוֹן</button><button class="btn no">🔁 צָרִיךְ עֶזְרָה</button>'}<button class="btn sm hlp">💡 עֶזְרָה</button></div><p class="note" style="text-align:center">${mic?'':'מְבֻגָּר לְיַד '+esc(nm())+'? שִׁמְעוּ אוֹתוֹ קוֹרֵא וְסַמְּנוּ.'}</p><div class="fb"></div>`;
+  card.innerHTML=`<div class="ask nk">🎤 קְרָא אֶת הַמִּלָּה בְּקוֹל</div><div class="show"><div class="word nk">${it.word}</div><div class="emo pic" style="visibility:hidden">${it.pic}</div></div><div class="row">${mic?'<button class="btn mic">🎤 לְחַץ וּקְרָא</button>':'<button class="btn go yes">✅ קָרָא נָכוֹן</button><button class="btn no">🔁 צָרִיךְ עֶזְרָה</button>'}<button class="btn sm hlp">💡 עֶזְרָה</button></div><p class="note" style="text-align:center">${mic?'':(micWhy?MIC_WHY[micWhy]+'<br>':'')+'מְבֻגָּר לְיַד '+esc(nm())+'? שִׁמְעוּ אוֹתוֹ קוֹרֵא וְסַמְּנוּ.'}</p><div class="fb"></div>`;
   let tries=0,helped=false;const pic=card.querySelector('.pic');
   const win=(ok)=>{pic.style.visibility='visible';record(it,ok);(ok?good():fbSay(it.word)).then(()=>later(nextItem,400));};
   card.querySelector('.hlp').onclick=()=>{helped=true;pic.style.visibility='visible';speak(it.word);};
   if(mic){const b=card.querySelector('.mic');b.onclick=()=>listen(b,trs=>{
-      if(!trs){if(!micOK())return rRead(it,card);setFb('לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב, בְּקוֹל רָם','bad');return;}
-      if(matchWord(it.word,trs))return win(!helped&&tries===0);
+      if(!trs){if(!micOK())return rRead(it,card);setFb(noVoice(trs,'לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב, בְּקוֹל רָם'),'bad');return;}
+      if(trs.loud||matchWord(it.word,trs))return win(!helped&&tries===0);
       tries++;if(tries===1){tone(false);mascotAct('sad');setFb('שָׁמַעְתִּי: "'+(trs[0]||'')+'". נַסֵּה שׁוּב 🙂','bad');}
       else if(tries===2){record(it,false);setFb('הַקְשֵׁב, וְעַכְשָׁו קְרָא שׁוּב 🙂','bad');pic.style.visibility='visible';fbSay(it.word);}else win(false);
-    });}
+    },it.word);}
   else{card.querySelector('.yes').onclick=()=>win(!helped);card.querySelector('.no').onclick=()=>{helped=true;pic.style.visibility='visible';record(it,false);speak(it.word);};}
 }
 function sentHTML(t){return pers(t).split(' ').map((w,i)=>`<span data-w="${i}">${w}</span>`).join(' ');}
@@ -848,21 +881,23 @@ function rSent(it,card){
   const toQ=()=>{const q={type:'choice',key:'sq:'+it.si,say:s.q,ask:'❓ '+pers(s.q),show:'<div class="sent nk" style="font-size:30px">'+sentHTML(s.t)+'</div>',opts:shuf(s.o).map(([e,l])=>({h:e,v:l,after:l})),ans:s.o[0][1],expl:pers(s.t),explSay:s.o[0][1]};q._t=0;q.key=it.key;rChoice(Object.assign(q,{_retry:it._retry,_bank:it._bank,_sk:it._sk}),card);RD.cur=q;};
   card.querySelector('.nx').onclick=toQ;
   if(mic){const b=card.querySelector('.mic');b.onclick=()=>listen(b,trs=>{
-    if(!trs){setFb('לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב','bad');return;}
+    if(!trs){setFb(noVoice(trs,'לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב'),'bad');return;}
+    if(trs.loud){tone(true);mascotAct('jump');setFb('🎉 קָרָאתָ יָפֶה! עַכְשָׁו שְׁאֵלָה','ok');fbSay('קָרָאתָ יָפֶה!').then(()=>later(toQ,300));return;}
     const m=matchSentence(s.t,trs);const sp=se.querySelectorAll('span');m.forEach((ok,i)=>sp[i]&&sp[i].classList.toggle('hit',ok));m.forEach((ok,i)=>sp[i]&&sp[i].classList.toggle('miss',!ok));
     const f=m.filter(Boolean).length/m.length;
     if(f>=.7){tone(true);mascotAct('jump');setFb('🎉 קָרָאתָ יָפֶה! עַכְשָׁו שְׁאֵלָה','ok');fbSay('קָרָאתָ יָפֶה!').then(()=>later(toQ,300));}
     else{tone(false);setFb('הַמִּלִּים הָאֲדֻמּוֹת – נַסֵּה שׁוּב, אוֹ גַּע בָּהֶן כְּדֵי לִשְׁמֹעַ','bad');}
-  });}
+  },s.t);}
 }
 function rVoice(it,card){
-  const mic=micOK();
+  const mic=micWords();
   if(!mic)return rChoice(Object.assign({},it,{type:'choice',say:it.q,ask:'❓ '+pers(it.q),show:'',opts:shuf(it.o).map(([e,l])=>({h:e,v:l,after:l})),ans:it.o[0][1],expl:it.o[0][1],explSay:it.o[0][1],_t:it._t}),card);
   card.innerHTML=`<div class="ask nk">🎤 עֲנֵה בְּקוֹל</div><div class="sent nk" style="font-size:40px">${esc(pers(it.q))}</div><div class="row"><button class="btn mic">🎤 לְחַץ וַעֲנֵה</button><button class="btn sm ch">אֲנִי רוֹצֶה לִבְחֹר</button></div><div class="fb"></div>`;
   autoSay(it.q);let tries=0;
   card.querySelector('.ch').onclick=()=>rChoice(Object.assign({},it,{type:'choice',say:'',ask:'❓ '+pers(it.q),show:'',opts:shuf(it.o).map(([e,l])=>({h:e,v:l,after:l})),ans:it.o[0][1],expl:it.o[0][1],explSay:it.o[0][1]}),card);
   const b=card.querySelector('.mic');b.onclick=()=>listen(b,trs=>{
-    if(!trs){setFb('לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב','bad');return;}
+    if(!trs){setFb(noVoice(trs,'לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב'),'bad');return;}
+    if(trs.loud)return card.querySelector('.ch').click();/* heard, but the words are unknown: choose the answer */
     const all=trs.map(strip).join(' ');const ok=it.v.some(k=>all.split(' ').some(t=>wordEq(strip(k),t))||all.includes(strip(k)));
     if(ok){record(it,tries===0);good().then(()=>later(nextItem,300));}
     else{tries++;tone(false);if(tries===1)setFb('שָׁמַעְתִּי: "'+(trs[0]||'')+'". נַסֵּה שׁוּב 🙂','bad');else{record(it,false);setFb('הַתְּשׁוּבָה: '+it.o[0][1],'bad');fbSay(it.o[0][1]).then(()=>later(nextItem,600));}}
@@ -901,11 +936,11 @@ function openStory(st){
   let ri=0;
   const mark=()=>{ps.forEach((p,i)=>p.classList.toggle('now',i===ri));if(ps[ri])ps[ri].scrollIntoView({block:'center',behavior:'smooth'});};
   if(mic){const b=$('sRead');b.onclick=()=>{if(ri>=ps.length)ri=0;mark();listen(b,trs=>{
-      const fb=$('sFb');if(!trs){fb.textContent='לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב';return;}
-      const m=matchSentence(st.p[ri],trs);const sp=ps[ri].querySelectorAll('span');m.forEach((ok,i)=>{if(sp[i]){sp[i].classList.toggle('hit',ok);sp[i].classList.toggle('miss',!ok);}});
+      const fb=$('sFb');if(!trs){fb.textContent=noVoice(trs,'לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב');return;}
+      const m=trs.loud?st.p[ri].split(' ').map(()=>true):matchSentence(st.p[ri],trs);const sp=ps[ri].querySelectorAll('span');m.forEach((ok,i)=>{if(sp[i]){sp[i].classList.toggle('hit',ok);sp[i].classList.toggle('miss',!ok);}});
       if(m.filter(Boolean).length/m.length>=.6){tone(true);ri++;if(ri>=ps.length){fb.textContent='🎉 קָרָאתָ אֶת כָּל הַסִּפּוּר! עַכְשָׁו לַשְּׁאֵלוֹת';confetti();fbSay('קָרָאתָ אֶת כָּל הַסִּפּוּר! אַלּוּף!');}else{fb.textContent='יֹפִי! עַכְשָׁו הַמִּשְׁפָּט הַבָּא 👇';mark();}}
       else{tone(false);fb.textContent='נַסֵּה שׁוּב אֶת הַמִּשְׁפָּט הַזֶּה, אוֹ גַּע בַּמִּלִּים הָאֲדֻמּוֹת';}
-    });};}
+    },st.p[ri]);};}
   $('sQs').onclick=()=>{stopSpeak();playing=false;
     const items=st.qs.map((q,i)=>q.v?{type:'voice',key:'sv:'+st.id+i,q:q.q,v:q.v,o:q.o}:{type:'choice',key:'sc:'+st.id+i,say:q.q,ask:'❓ '+pers(q.q),show:'',opts:shuf(q.o).map(([e,l])=>({h:e,v:l,after:l})),ans:q.o[0][1],expl:q.o[0][1],explSay:q.o[0][1]});
     beginRound({sk:'r11',story:st.id,title:st.t,items,mission:'r'});};
@@ -945,29 +980,31 @@ function raNext(){stopSpeak();if(vidPending&&!vidOpen&&$('sRA').classList.contai
   const weak=Object.keys(st.weak).filter(x=>st.weak[x]>0);let it;
   if(weak.length&&Math.random()<.25)it=R(weak);else{let g=0;do{it=R(pool);}while(st.hist.includes(it)&&g++<20);}
   st.hist.push(it);if(st.hist.length>12)st.hist.shift();RAcur=it;raRender();}
-function raRender(){const st=raState();const lv=RA_LV[st.lv];const sent=RAcur.includes(' ');const mic=micOK();
+function raRender(){const st=raState();const lv=RA_LV[st.lv];const sent=RAcur.includes(' ');const mic=micOK()||(S.settings.mic&&micWhy);
   $('raCard').innerHTML=`<div class="row" style="justify-content:space-between"><div class="ask nk">🎤 קְרָא בְּקוֹל</div><select id="raLv" class="nk" style="font-size:18px;padding:8px;border-radius:14px;border:2px solid #cfe0ec">${RA_LV.map((l,i)=>`<option value="${i}" ${i===st.lv?'selected':''}>${l.t}</option>`).join('')}</select></div>
   <div class="${sent?'sent':'word'} nk" id="raText" style="text-align:center;margin:10px 0 18px">${sent?RAcur.split(' ').map((w,i)=>`<span>${w}</span>`).join(' '):RAcur}</div>${picOf(RAcur)&&!sent?`<div class="emo ra-pic" id="raPic" style="visibility:hidden">${picOf(RAcur)}</div>`:''}
   <div class="row">${mic?'<button class="btn mic" id="raMic">🎤 לְחַץ וּקְרָא</button>':''}<button class="btn" id="raHear">🔊 תַּקְרִיא לִי</button><button class="btn go" id="raYes">✅ קָרָא נָכוֹן</button><button class="btn sm" id="raSkip">➜ הַבָּא</button></div>
-  <p class="note" style="text-align:center">${mic?'הכפתור הירוק – למבוגר שמקשיב.':'אין מיקרופון: מבוגר מקשיב ולוחץ על הכפתור הירוק.'} · ${st.n} קְרִיאוֹת הַיּוֹם</p><div class="fb" id="raFb"></div>`;
+  <p class="note" style="text-align:center">${mic?(micWhy?MIC_WHY[micWhy]:'הכפתור הירוק – למבוגר שמקשיב.'):'אין מיקרופון: מבוגר מקשיב ולוחץ על הכפתור הירוק.'} · ${st.n} קְרִיאוֹת הַיּוֹם</p><div class="fb" id="raFb"></div>`;
   $('raLv').onchange=e=>{st.lv=+e.target.value;save();raNext();};
   $('raHear').onclick=()=>{raShow();speak(RAcur);};
   $('raSkip').onclick=()=>{stopSpeak();raNext();};
   $('raYes').onclick=()=>raDone(true);
   $('raText').onclick=e=>{const w=e.target.closest('span');if(w)speak(w.textContent);};
-  const mb=$('raMic');if(mb)mb.onclick=()=>{if(RAbusy)return;listen(mb,trs=>{
+  const mb=$('raMic');if(mb)mb.onclick=()=>{if(RAbusy)return;micWhy='';listen(mb,trs=>{
+    if(trs&&trs.loud)return raDone(true,true);
     if(!trs||!trs.length||!trs.join('').trim()){$('raFb').textContent=trs===null?'הַמִּיקְרוֹפוֹן לֹא זָמִין – אֶפְשָׁר לְהַמְשִׁיךְ עִם הַכַּפְתּוֹר הַיָּרֹק':'לֹא שָׁמַעְתִּי 🙉 נַסֵּה שׁוּב, בְּקוֹל רָם';if(trs===null)raRender();return;}
     const want=heWords(RAcur).length;const got=Math.max(...trs.map(t=>heWords(t).length));
     if(got<Math.max(1,Math.ceil(want*0.5))){$('raFb').textContent='👂 שָׁמַעְתִּי רַק קְצָת. קְרָא שׁוּב אֶת הַכֹּל בְּקוֹל רָם!';fbSay(pick(['שָׁמַעְתִּי רַק קְצָת. בּוֹא נִקְרָא שׁוּב אֶת הַכֹּל, בְּקוֹל רָם!','עוֹד פַּעַם, יוֹתֵר חָזָק! אֲנִי מַקְשִׁיב']));return;}
     let acc;if(sent){const m=matchSentence(RAcur,trs);acc=m.filter(Boolean).length/m.length>=.6;const sp=$('raText').querySelectorAll('span');m.forEach((ok,i)=>sp[i]&&sp[i].classList.toggle('hit',ok));}else acc=matchWord(RAcur,trs);
-    raDone(acc);});};}
+    raDone(acc);},RAcur);};}
 function raShow(){const p=$('raPic');if(p)p.style.visibility='visible';}
-function raDone(acc){if(RAbusy)return;RAbusy=true;raShow();const st=raState();st.n++;const d=dayRec();d.q++;
-  if(acc){d.ok++;S.coins++;st.ok[st.lv]=(st.ok[st.lv]||0)+1;if(st.weak[RAcur]){st.weak[RAcur]--;if(st.weak[RAcur]<=0)delete st.weak[RAcur];}
+function raDone(acc,loud){if(RAbusy)return;RAbusy=true;raShow();const st=raState();st.n++;const d=dayRec();if(!loud)d.q++;
+  if(acc){if(!loud)d.ok++;S.coins++;st.ok[st.lv]=(st.ok[st.lv]||0)+1;if(st.weak[RAcur]){st.weak[RAcur]--;if(st.weak[RAcur]<=0)delete st.weak[RAcur];}
     tone(true);let extra=Promise.resolve();
     if(st.n%6===0){const left=STICKERS.filter(x=>!S.stickers.includes(x));if(left.length){const ns=R(left);S.stickers.push(ns);$('raFb').innerHTML='מַדְבֵּקָה חֲדָשָׁה! <span style="font-size:50px;vertical-align:middle;display:inline-block">'+stHTML(ns)+'</span>';}fireworks();}
     else if(Math.random()<.35)runner();else burst();
-    const p=pick(RA_OK);if(!$('raFb').innerHTML)$('raFb').textContent='🎉 '+pers(p);save();
+    const p=pick(loud?RA_TRY:RA_OK);if(!$('raFb').innerHTML)$('raFb').textContent='🎉 '+pers(p);save();
+    if(loud){fbSay(p).then(()=>fbSay(RAcur)).then(()=>setTimeout(()=>{RAbusy=false;if((st.ok[st.lv]||0)%20===0&&st.lv<3)st.lv++;save();raNext();},400));return;}
     if((st.ok[st.lv]||0)>=20&&st.lv<3&&(st.ok[st.lv]%20===0)){st.lv++;save();fbSay(p+' עוֹלִים שָׁלָב!').then(()=>{RAbusy=false;raNext();});return;}
     fbSay(p).then(()=>setTimeout(()=>{RAbusy=false;raNext();},300));}
   else{st.weak[RAcur]=(st.weak[RAcur]||0)+1;S.coins++;save();burst();tone(true);const p=pick(RA_TRY);$('raFb').textContent='👏 '+pers(p);fbSay(p).then(()=>fbSay(RAcur)).then(()=>setTimeout(()=>{RAbusy=false;raNext();},500));}}
@@ -1084,7 +1121,7 @@ function parent(){
   P.querySelector('#stRound').onchange=e=>{S.settings.round=+e.target.value;save();};
   P.querySelector('#stMin').onchange=e=>{S.settings.minutes=+e.target.value;save();};
   P.querySelector('#stRate').onchange=e=>{S.settings.rate=+e.target.value;save();};
-  P.querySelector('#stMic').onchange=e=>{S.settings.mic=e.target.value==='1';micBroken=false;save();parent();};
+  P.querySelector('#stMic').onchange=e=>{S.settings.mic=e.target.value==='1';micBroken=false;micWhy='';srBad=!SR;srEmpty=0;save();parent();};
   P.querySelector('#stVoice').onchange=e=>{if(e.target.value==='claude')S.settings.webVoice=false;else{S.settings.webVoice=true;S.settings.voice=e.target.value;applyNatVoice();}save();speak('כּוֹל הַכָּבוֹד!');};
   P.querySelector('#stPitch').onchange=e=>{S.settings.pitch=+e.target.value;save();applyNatVoice();speak('כּוֹל הַכָּבוֹד!');};
   P.querySelector('#stVE').onchange=e=>{S.settings.vidEvery=+e.target.value;vidReset();};
