@@ -566,7 +566,7 @@ const dueErrors=()=>S.errors.filter(e=>e.due<=today());
 let TTS=null,DICT=null,cur=null,micBroken=false,AC=null;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function hePick(){const vs=speechSynthesis.getVoices().filter(v=>/^he|^iw/i.test(v.lang));return vs.find(v=>v.name===S.settings.voice)||vs[0]||null;}
-function webSpeak(text){return new Promise(res=>{if(!window.speechSynthesis)return res();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='he-IL';const v=hePick();if(v)u.voice=v;u.rate=S.settings.rate;u.pitch=S.settings.pitch||0.85;u.onend=u.onerror=()=>res();speechSynthesis.speak(u);setTimeout(res,8000+text.length*120);});}
+function webSpeak(text){return new Promise(res=>{if(!window.speechSynthesis)return res();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='he-IL';const v=hePick();if(v)u.voice=v;else if(speechSynthesis.getVoices().length)return res();/* no Hebrew voice on this device: any other one only makes noise */u.rate=S.settings.rate;u.pitch=S.settings.pitch||0.85;u.onend=u.onerror=()=>res();speechSynthesis.speak(u);setTimeout(res,8000+text.length*120);});}
 const NAT=window.Native||null;let natCb={},natN=0;window.__nativeSpoke=id=>{const f=natCb[id];delete natCb[id];f&&f();};
 function applyNatVoice(){if(!NAT)return;try{if(NAT.setPitch)NAT.setPitch(S.settings.pitch||0.85);if(NAT.setVoice&&S.settings.voice)NAT.setVoice(S.settings.voice);}catch(e){}}
 setTimeout(applyNatVoice,1500);
@@ -598,9 +598,19 @@ let clipAudio=null;
    A key is the line with its vowels (exact), or "~" and the bare letters. */
 const VOICE=window.VOICE||null;let vBlob=null;
 const VURL=()=>(location.protocol.startsWith('http')&&/\/(play|family)\//.test(location.pathname)?new URL('../play/voice/',location.href).href:'https://mikeiaf.github.io/my-world-app/play/voice/')+VOICE.f;
-async function vLoad(){if(!VOICE||vBlob)return;try{const c=window.caches&&await caches.open('kids-voice'),u=VURL();let r=c&&await c.match(u);if(!r){r=await fetch(u);if(!r.ok)return;if(c){for(const k of await c.keys())await c.delete(k);await c.put(u,r.clone());}}vBlob=await r.blob();}catch(e){}}
-setTimeout(vLoad,window.VOICE_WAIT||4000);
-async function vPart([a,n]){if(vBlob)return vBlob.slice(a,a+n,'audio/mpeg');const r=await fetch(VURL(),{headers:{Range:`bytes=${a}-${a+n-1}`},signal:AbortSignal.timeout&&AbortSignal.timeout(5000)});if(!r.ok)throw 0;const b=await r.blob();return r.status===206?b.slice(0,n,'audio/mpeg'):b.slice(a,a+n,'audio/mpeg');}
+/* The voice file is read in pieces of 1 MB and every piece is kept, so closing the page in the middle loses nothing.
+   A line the child is waiting for always goes before the rest of the download, and the lines of the opening screens come first. */
+const VCH=1<<20,vGot=[];let vAsk=0,vRun=false;const vNap=ms=>new Promise(r=>setTimeout(r,ms));
+async function vGet(a,z,ms){/* no-store: the browser lets only one request at a time use its cache entry, so a big download would hold up the line being asked for */const r=await fetch(VURL(),{cache:'no-store',headers:{Range:`bytes=${a}-${z-1}`},signal:AbortSignal.timeout&&AbortSignal.timeout(ms)});if(!r.ok)throw 0;const b=await r.blob();if(r.status!==206){vBlob=b;return b.slice(a,z);}return b;}
+async function vLoad(){if(!VOICE||vBlob||vRun)return;vRun=true;try{const c=window.caches&&await caches.open('kids-voice'),u=VURL();
+    if(c){const w=await c.match(u);if(w){vBlob=await w.blob();return;}for(const k of await c.keys())if(!k.url.startsWith(u))await c.delete(k);}
+    const n=Math.ceil(VOICE.n/VCH),first=new Set();for(const t of GREET_A.concat(GREET_B,INTRO().split(/(?<=[.!?])\s+/)))for(const x of vPlan(t)||[])first.add(Math.floor(x[0]/VCH));
+    for(const i of [...first,...Array.from({length:n},(_,i)=>i).filter(i=>!first.has(i))]){if(vGot[i])continue;const k=u+'?part='+i,h=c&&await c.match(k);if(h){vGot[i]=await h.blob();continue;}
+      while(vAsk)await vNap(150);const b=await vGet(i*VCH,Math.min(VOICE.n,(i+1)*VCH),60000);if(vBlob){if(c)await c.put(u,new Response(vBlob));return;}vGot[i]=b;if(c)await c.put(k,new Response(b));}
+  }catch(e){setTimeout(vLoad,15000);}finally{vRun=false;}}
+setTimeout(vLoad,window.VOICE_WAIT||1500);
+async function vPart([a,n]){const cut=()=>{if(vBlob)return vBlob.slice(a,a+n,'audio/mpeg');const p=[];for(let i=Math.floor(a/VCH);i*VCH<a+n;i++){if(!vGot[i])return null;p.push(vGot[i].slice(Math.max(0,a-i*VCH),a+n-i*VCH));}return new Blob(p,{type:'audio/mpeg'});};
+  const h=cut();if(h)return h;vAsk++;try{for(let t=0;;t++){try{return (await vGet(a,a+n,12000)).slice(0,n,'audio/mpeg');}catch(e){const g=cut();if(g)return g;if(t)throw e;await vNap(700);}}}finally{vAsk--;}}
 const V_A='\u05B7\u05B8\u05B2\u05B3\u05C7',V_E='\u05B5\u05B6\u05B1';
 const vNorm=w=>w.replace(/[\u05D0-\u05EA][\u0591-\u05C7]*/g,g=>{const c=g[0],m=g.slice(1);return c+(m.includes('\u05BC')&&'בכפו'.includes(c)?'\u05BC':'')+(m.includes('\u05C2')?'\u05C2':'')+([...m].some(x=>V_A.includes(x))?'a':[...m].some(x=>V_E.includes(x))?'e':m.includes('\u05B4')?'i':m.includes('\u05B9')||m.includes('\u05BA')?'o':m.includes('\u05BB')?'u':'');});
 const vBare=w=>'~'+w.replace(/[\u0591-\u05C7]/g,'').replace(/וו/g,'ו').replace(/יי/g,'י');
@@ -618,9 +628,9 @@ function linePlan(u){const o=VOICE&&vFind(vTok(u));if(o)return [o];const w=CLIPS
   for(const n of [nm(),nick()].concat(window.KIDS_NAMES||[])){const x=n&&u.replace(new RegExp('[ ,]*'+n.replace(/[^\u0590-\u05FF ]/g,'.')+'(?=\\s*([,.!?:]|$))','g'),'');if(x&&x!==u&&/[א-ת]/.test(x)){const q=vPlan(x);if(q)return q;}}return null;}
 function clipPlan(text){if(!CLIPS&&!VOICE)return null;const o=VOICE&&vFind(vTok(text));if(o)return [o];const w=CLIPS&&CLIPS[clipKey(text)];if(w)return [w];if(VOICE){const x=vPlan(text);if(x)return x;}
   const us=text.split(/(?<=[.!?:])\s+/).map(x=>x.trim()).filter(x=>/[א-ת\d]/.test(x)),fs=us.map(linePlan);return fs.length&&fs.every(Boolean)?fs.flat():null;}
-async function playClips(fs,id){const urls=[];try{const as=await Promise.all(fs.map(async f=>{let u='private/voice/'+f;if(Array.isArray(f)){u=URL.createObjectURL(await vPart(f));urls.push(u);}const a=new Audio();a.preload='auto';a.src=u;return a;}));
-    for(const a of as){if(id!==speakId)break;clipAudio=a;a.playbackRate=Math.min(1,Math.max(.8,(S.settings.rate||.9)+.1));await new Promise(res=>{a.onended=a.onerror=a.onpause=res;a.play().catch(res);});}}finally{urls.forEach(u=>URL.revokeObjectURL(u));}}
-function speak0(text){const id=++speakId;text=pers(text);const plan=clipPlan(text);if(plan)return playClips(plan,id).catch(()=>{if(id===speakId)return ttsSpeak(text,id);});return ttsSpeak(text,id);}
+async function playClips(fs,id){const urls=[];try{const as=fs.map(async f=>{let u='private/voice/'+f;if(Array.isArray(f)){u=URL.createObjectURL(await vPart(f));urls.push(u);}const a=new Audio();a.preload='auto';a.src=u;return a;});as.forEach(x=>x.catch(()=>{}));
+    for(const x of as){const a=await x;if(id!==speakId)break;clipAudio=a;a.playbackRate=Math.min(1,Math.max(.8,(S.settings.rate||.9)+.1));await new Promise(res=>{a.onended=a.onerror=a.onpause=res;a.play().catch(res);});}}finally{urls.forEach(u=>URL.revokeObjectURL(u));}}
+function speak0(text){const id=++speakId;text=pers(text);const plan=clipPlan(text);if(plan)/* a recorded line never switches to the device voice: with no connection it asks to try again */return playClips(plan,id).catch(()=>{if(id===speakId&&window.__noVoice)window.__noVoice();});return ttsSpeak(text,id);}
 function ttsSpeak(text,id){text=sayFix(text);
   if(TTS&&!S.settings.webVoice)return TTS.speak(text,{language:'he',rate:Math.max(.7,S.settings.rate)}).catch(e=>{if(id===speakId&&e&&e.code!=='busy'&&e.code!=='viewer_stopped')return webSpeak(text);});
   if(NAT&&NAT.ttsOk())return natSpeak(text);
@@ -671,7 +681,7 @@ function mascotAct(cls){const m=document.querySelector('#playMascot .mascot');if
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();});addEventListener('pagehide',()=>stopSpeak());
 function show(id){const on=document.querySelector('.scr.on');if(!on||on.id!==id)stopSpeak();document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0);}
 function confetti(){const c=$('conf');const cols=['#ffd23f','#ff6b6b','#4cc3f5','#7ed957','#b78cff'];let h='';for(let i=0;i<70;i++)h+=`<i style="left:${Math.random()*100}%;background:${cols[i%5]};animation-delay:${Math.random()*.6}s;animation-duration:${1.8+Math.random()*1.4}s"></i>`;c.innerHTML=h;setTimeout(()=>c.innerHTML='',3500);}
-const PRAISE=['וַאי, אֵין עָלֶיךָ!','כָּל הַכָּבוֹד!','אַתָּה מַמָּשׁ אַלּוּף!','יֵשׁ! בְּדִיּוּק!','מְצֻיָּן!','וָאוּ, אֵיזֶה תּוֹתָח!','נָכוֹן מְאוֹד!','אַלּוּף הָעוֹלָם!','יָפֶה מְאוֹד!','בּוּל!','אַתָּה גָּאוֹן!','סוּפֶּר!','מַדְהִים!','כָּכָה עוֹשִׂים אֶת זֶה!','הִצְלַחְתָּ!','אַתָּה מֶלֶךְ!','וַאי וַאי וַאי, אֵיזֶה יֹפִי!','גְּאוֹנִי!','אַתָּה פָּשׁוּט מְעֻלֶּה!','בְּרָבוֹ!','כָּל הַכָּבוֹד, {K}!','אֵין עָלֶיךָ, {K}!','{K}, אַתָּה אַלּוּף!','וַאי {K}, אֵיזֶה תּוֹתָח!'];
+const PRAISE=['וַאי, אֵין עָלֶיךָ!','כָּל הַכָּבוֹד!','אַתָּה מַמָּשׁ אַלּוּף!','יֵשׁ! בְּדִיּוּק!','מְצֻיָּן!','וָאוּ, אֵיזֶה תּוֹתָח!','נָכוֹן מְאוֹד!','אַלּוּף הָעוֹלָם!','יָפֶה מְאוֹד!','בּוּל!','אַתָּה גָּאוֹן!','סוּפֶּר!','מַדְהִים!','כָּכָה עוֹשִׂים אֶת זֶה!','הִצְלַחְתָּ!','אַתָּה מֶלֶךְ!','וַאי וַאי וַאי, אֵיזֶה יֹפִי!','גְּאוֹנִי!','אַתָּה פָּשׁוּט מְעֻלֶּה!','בְּרָאבוֹ!','כָּל הַכָּבוֹד, {K}!','אֵין עָלֶיךָ, {K}!','{K}, אַתָּה אַלּוּף!','וַאי {K}, אֵיזֶה תּוֹתָח!'];
 const OOPS=['יֹפִי שֶׁנִּסִּיתָ! הִנֵּה הַתְּשׁוּבָה','כִּמְעַט! בּוֹא נִרְאֶה יַחַד','לֹא נוֹרָא, נְנַסֶּה שׁוּב','קָרוֹב מְאוֹד! תִּסְתַּכֵּל כָּאן','אֵין בְּעָיָה, לוֹמְדִים יַחַד','זֶה הָיָה קָשֶׁה! הִנֵּה הַתְּשׁוּבָה','נִסָּיוֹן יָפֶה! בּוֹא נִרְאֶה','הַכֹּל בְּסֵדֶר, מְנַסִּים שׁוּב'];
 const GREET_A=['מַה הַמַּצָּב, גֶּבֶר?'];
 const GREET_B=['בּוֹא נַתְחִיל לְשַׂחֵק!','בּוֹא נַתְחִיל לִלְמֹד!','בּוֹא נִתְקַדֵּם עוֹד שָׁלָב!','מוּכָן לְהַרְפַּתְקָה?','הִתְגַּעְגַּעְתִּי אֵלֶיךָ! יַאלְלָה מַתְחִילִים!','הַיּוֹם נִהְיֶה אַלּוּפִים!'];
